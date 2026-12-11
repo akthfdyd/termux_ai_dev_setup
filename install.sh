@@ -19,6 +19,10 @@
 #
 # 재실행 = 업데이트: 이미 있는 것은 건너뛰고, git 저장소는 pull 로 갱신(멱등)
 #
+# 지원 아키텍처: aarch64(검증 환경 — 레포 포함 .deb 사용), x86_64(자동 대응 —
+#               Chromium 은 playwright 가 호스트용을 자동 받고, sysroot 는 설치 시점 apt 로 구성).
+#               그 외(riscv64 등)는 playwright 가 리눅스 Chromium 빌드를 제공하지 않아 미지원.
+#
 # 환경변수로 조정 가능 (기본값):
 #   WORKSPACE_DIR=/root/workspace                    작업 루트
 #   BT_REPO_URL=https://github.com/akthfdyd/termux_browser_test.git
@@ -42,9 +46,10 @@ ADL_REPO_URL="${ADL_REPO_URL:-https://github.com/akthfdyd/auto_dev_loop.git}"
 ADL_BRANCH="${ADL_BRANCH:-feature/termux}"
 PI_AGENT_DIR="$HOME/.pi/agent"
 
-# browser-test sysroot 를 구성할 .deb 패키지 75개 (Ubuntu 26.04 arm64 기준 이름).
-# 레포의 debs/ 에 원본이 포함되어 오고, 없는 것만 apt 최신 버전으로 보충해
-# sysroot 에 "압축만" 푼다 — 시스템 설치 아님.
+# browser-test sysroot 를 구성할 .deb 패키지 75개 (Ubuntu 26.04 기준 패키지 이름).
+# aarch64 는 레포에 포함된 arm64 .deb 을 쓰고(부족분만 apt 보충), 다른 아키텍처는
+# 호스트 아키텍처 .deb 를 apt 에서 내려받는다. sysroot 에는 "압축만" 푼다 — 시스템 설치 아님.
+# 다른 우분투 릴리스는 패키지 이름이 달라 일부 누락될 수 있음 → ldd 확인 후 README 4.3 절차.
 DEB_PACKAGES="
 alsa-topology-conf alsa-ucm-conf at-spi2-common at-spi2-core dbus dbus-bin dbus-daemon
 dbus-session-bus-common dbus-system-bus-common dbus-user-session
@@ -102,10 +107,30 @@ ensure_repo() {
     fi
 }
 
+# 멀티아크 트리플렛 (sysroot 라이브러리 경로용 — 아키텍처마다 디렉터리 이름이 다름)
+multiarch() {
+    case "$(uname -m)" in
+        x86_64)        echo x86_64-linux-gnu ;;
+        aarch64|arm64) echo aarch64-linux-gnu ;;
+        armv7*|armv8l) echo arm-linux-gnueabihf ;;
+        i686|i386)     echo i386-linux-gnu ;;
+        riscv64)       echo riscv64-linux-gnu ;;
+        ppc64le)       echo powerpc64le-linux-gnu ;;
+        *)             echo "$(uname -m)-linux-gnu" ;;
+    esac
+}
+MA="$(multiarch)"
+
 # ---------------- STEP 0: 사전 점검 ----------------
 step 0 "사전 점검"
 
-[ "$(uname -m)" = "aarch64" ] || warn "aarch64 가 아닌 환경입니다 ($(uname -m)). Chromium 바이너리가 arm64 용이라 동작하지 않을 수 있습니다."
+ARCH="$(uname -m)"
+[ "$(uname -s)" = "Linux" ] || die "이 설치 스크립트는 Linux 전용입니다 (현재: $(uname -s))."
+case "$ARCH" in
+    aarch64) ok "아키텍처: aarch64 — 검증된 기본 환경 (레포 포함 .deb 사용)" ;;
+    x86_64)  warn "아키텍처: x86_64 — Chromium 은 자동으로 x64 용을 받고, sysroot 는 설치 시점 apt 로 구성합니다 (레포의 .deb 는 arm64 용이라 미사용). 검증 환경은 arm64 입니다." ;;
+    *)       warn "아키텍처: $ARCH — playwright 의 리눅스 Chromium 빌드는 x64/arm64 만 제공되므로 STEP 3 에서 실패할 수 있습니다." ;;
+esac
 [ "$(id -u)" = "0" ] || warn "root 가 아닙니다. 기본 경로(/root/workspace)를 쓰려면 WORKSPACE_DIR 을 지정하세요."
 [ -d /data/data/com.termux ] || warn "Termux proot 환경으로 보이지 않습니다 (이 설치 세트는 Termux+Ubuntu proot 전용 설계입니다)."
 
@@ -167,6 +192,12 @@ else
     [ -f "$BT_DIR/bin/webread" ] || die "$BT_DIR/bin/webread 없음 — 레포 내용 확인 필요: $BT_REPO_URL"
     chmod +x "$BT_DIR"/bin/* 2>/dev/null || true
 
+    # playwright 가 Chromium 빌드를 제공하는 리눅스 아키텍처인지 확인
+    case "$ARCH" in
+        aarch64|x86_64) ;;
+        *) die "playwright 가 $ARCH 용 리눅스 Chromium 빌드를 제공하지 않습니다 (지원: x64, arm64)." ;;
+    esac
+
     # 3-1. playwright-core
     if [ -d "$BT_DIR/node_modules/playwright-core" ]; then
         ok "playwright-core 이미 설치됨"
@@ -185,44 +216,56 @@ else
         ok "Chromium headless shell 설치 완료"
     fi
 
-    # 3-3. sysroot: 레포의 .deb 들을 압축만 품 (설치 아님). 새 .deb 가 생기면 재구성.
-    LIBP="$BT_DIR/sysroot/usr/lib/aarch64-linux-gnu:$BT_DIR/sysroot/lib/aarch64-linux-gnu"
+    # 3-3. sysroot: .deb 들을 압축만 품 (설치 아님).
+    #      aarch64 : 레포에 포함된 검증된 arm64 .deb 사용 (부족분만 apt 보충)
+    #      그 외   : 레포 .deb 는 arm64 용이라 쓸 수 없음 → 호스트 아키텍처 .deb 를 apt 에서 내려받음
+    LIBP="$BT_DIR/sysroot/usr/lib/$MA:$BT_DIR/sysroot/lib/$MA"
     STAMP="$BT_DIR/sysroot/.sysroot-built"
+    if [ "$ARCH" = "aarch64" ]; then
+        DEB_DIR="$BT_DIR/debs";      DEB_SRC="레포 포함 .deb (arm64)"
+    else
+        DEB_DIR="$BT_DIR/debs-host"; DEB_SRC="apt 내려받기 (호스트 아키텍처 $ARCH)"
+    fi
     NEED_BUILD=1
-    if [ -f "$STAMP" ]; then
-        NEWER="$(find "$BT_DIR/debs" -name '*.deb' -newer "$STAMP" -print -quit 2>/dev/null || true)"
+    if [ -f "$STAMP" ] && [ "$(cat "$STAMP" 2>/dev/null)" = "$ARCH" ]; then
+        NEWER="$(find "$DEB_DIR" -name '*.deb' -newer "$STAMP" -print -quit 2>/dev/null || true)"
         if [ -z "$NEWER" ]; then
             NEED_BUILD=0
-            ok "sysroot 이미 최신 (새 .deb 없음)"
+            ok "sysroot 이미 최신 (아키텍처 $ARCH, 새 .deb 없음)"
         fi
     fi
     if [ "$NEED_BUILD" = "1" ]; then
-        echo "    실행 라이브러리 준비 중 (레포 .deb 압축 해제 + 부족분 apt 보충)..."
+        echo "    실행 라이브러리 준비 중 ($DEB_SRC)..."
 
-        # 레포에 없는 패키지는 apt 에서 보충 (릴리스가 바뀌어 사라진 이름은 기록만 하고 계속)
+        # aarch64: 레포에 없는 패키지만 apt 보충 / 그 외: 전부 apt 에서 내려받음
+        # (릴리스가 바뀌어 사라진 패키지 이름은 기록만 하고 계속)
         FAILED=""
-        ( cd "$BT_DIR/debs"
+        ( mkdir -p "$DEB_DIR"; cd "$DEB_DIR"
           for p in $DEB_PACKAGES; do
-              ls "${p}_"*.deb >/dev/null 2>&1 || apt-get download -q "$p" >/dev/null 2>&1 || FAILED="$FAILED $p"
+              if [ "$ARCH" = "aarch64" ]; then
+                  ls "${p}_"*.deb >/dev/null 2>&1 || apt-get download -q "$p" >/dev/null 2>&1 || FAILED="$FAILED $p"
+              else
+                  apt-get download -q "$p" >/dev/null 2>&1 || FAILED="$FAILED $p"
+              fi
           done
           echo "$FAILED" > /tmp/ai_dev_setup_deb_failed
         )
         FAILED="$(cat /tmp/ai_dev_setup_deb_failed 2>/dev/null || echo '')"
 
-        mkdir -p "$BT_DIR/sysroot"
+        rm -rf "$BT_DIR/sysroot"; mkdir -p "$BT_DIR/sysroot"
         n_extracted=0
-        for d in "$BT_DIR"/debs/*.deb; do
+        for d in "$DEB_DIR"/*.deb; do
             [ -e "$d" ] || continue
             dpkg -x "$d" "$BT_DIR/sysroot/" || warn "압축 해제 실패: $(basename "$d")"
             n_extracted=$((n_extracted + 1))
         done
-        touch "$STAMP"
-        ok "sysroot 구성 완료 — .deb ${n_extracted}개 압축 해제 (설치 아님, 시스템 무영향)"
+        echo "$ARCH" > "$STAMP"
+        ok "sysroot 구성 완료 — .deb ${n_extracted}개 압축 해제 ($DEB_SRC, 설치 아님, 시스템 무영향)"
 
-        [ -n "$FAILED" ] && warn "apt 보충 실패:$FAILED (대부분 무방 — 아래 ldd 확인 참조)"
+        [ -n "$FAILED" ] && warn "apt 다운로드 실패:$FAILED (대부분 무방 — 아래 ldd 확인 참조)"
 
         # 누락 라이브러리 검증
-        SHELL_BIN="$(ls -d "$HOME"/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux-arm64/chrome-headless-shell 2>/dev/null | tail -1)"
+        SHELL_BIN="$(ls -d "$HOME"/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux*/chrome-headless-shell 2>/dev/null | tail -1)"
         if [ -n "$SHELL_BIN" ]; then
             NOTFOUND="$(LD_LIBRARY_PATH="$LIBP" ldd "$SHELL_BIN" 2>/dev/null | grep 'not found' || true)"
             if [ -n "$NOTFOUND" ]; then
