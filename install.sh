@@ -21,7 +21,9 @@
 #
 # 지원 아키텍처: aarch64(검증 환경 — 레포 포함 .deb 사용), x86_64(자동 대응 —
 #               Chromium 은 playwright 가 호스트용을 자동 받고, sysroot 는 설치 시점 apt 로 구성).
-#               그 외(riscv64 등)는 playwright 가 리눅스 Chromium 빌드를 제공하지 않아 미지원.
+#               그 외(armv7, riscv64 등)는 playwright 가 리눅스 Chromium 빌드를 제공하지 않아
+#               브라우저(browser-test)만 건너뛰고, pi · auto_dev_loop 등 나머지는 그대로 설치.
+#               (브라우저를 굳이 시도해 보려면 FORCE_BROWSER=1 로 재실행)
 #
 # 환경변수로 조정 가능 (기본값):
 #   WORKSPACE_DIR=/root/workspace                    작업 루트
@@ -126,10 +128,13 @@ step 0 "사전 점검"
 
 ARCH="$(uname -m)"
 [ "$(uname -s)" = "Linux" ] || die "이 설치 스크립트는 Linux 전용입니다 (현재: $(uname -s))."
+BROWSER_ARCH_OK=1
 case "$ARCH" in
     aarch64) ok "아키텍처: aarch64 — 검증된 기본 환경 (레포 포함 .deb 사용)" ;;
     x86_64)  warn "아키텍처: x86_64 — Chromium 은 자동으로 x64 용을 받고, sysroot 는 설치 시점 apt 로 구성합니다 (레포의 .deb 는 arm64 용이라 미사용). 검증 환경은 arm64 입니다." ;;
-    *)       warn "아키텍처: $ARCH — playwright 의 리눅스 Chromium 빌드는 x64/arm64 만 제공되므로 STEP 3 에서 실패할 수 있습니다." ;;
+    *)       BROWSER_ARCH_OK=0
+             warn "아키텍처: $ARCH — playwright 의 리눅스 Chromium 빌드는 x64/arm64 만 제공됩니다."
+             warn "→ STEP 3 (브라우저)는 건너뛰고, 나머지 구성요소(pi, auto_dev_loop 등)는 그대로 설치합니다." ;;
 esac
 [ "$(id -u)" = "0" ] || warn "root 가 아닙니다. 기본 경로(/root/workspace)를 쓰려면 WORKSPACE_DIR 을 지정하세요."
 [ -d /data/data/com.termux ] || warn "Termux proot 환경으로 보이지 않습니다 (이 설치 세트는 Termux+Ubuntu proot 전용 설계입니다)."
@@ -182,8 +187,13 @@ command -v npm  >/dev/null 2>&1 || die "npm 을 찾지 못했습니다 (pi 설�
 ok "node $(node --version) / npm $(npm --version)"
 
 # ---------------- STEP 3: browser-test (헤드리스 브라우저 환경) ----------------
+BT_READY=0   # 브라우저 설치 완료 여부 (STEP 5/6, 완료 안내에서 참조)
 if [ "${SKIP_BROWSER:-0}" = "1" ]; then
     step 3 "browser-test — 건너뜀 (SKIP_BROWSER=1)"
+elif [ "$BROWSER_ARCH_OK" != "1" ] && [ "${FORCE_BROWSER:-0}" != "1" ]; then
+    step 3 "browser-test — 건너뜀 (아키텍처 $ARCH 는 Chromium 미지원)"
+    warn "playwright 의 리눅스 Chromium 빌드는 x64/arm64 만 제공되므로 이 아키텍처($ARCH)에서는 설치할 수 없습니다."
+    warn "browser-test 를 제외한 나머지 구성요소를 계속 설치합니다. (강제로 시도하려면 FORCE_BROWSER=1 로 재실행)"
 else
     step 3 "browser-test 설치/갱신 ($BT_DIR — 시스템 미수정 로컬 sysroot 방식)"
 
@@ -284,6 +294,7 @@ else
         sed -i "s|$BT_DIR_DEFAULT|$BT_DIR|g" "$BT_DIR/README.md"
         ok "README 경로를 실제 설치 위치($BT_DIR)로 조정"
     fi
+    BT_READY=1
 fi
 
 # ---------------- STEP 4: auto_dev_loop ----------------
@@ -308,7 +319,8 @@ else
         cp -a "$PI_AGENT_DIR/AGENTS.md" "$BAK"
         warn "기존 AGENTS.md 백업: $BAK"
     fi
-    cat <<'EOF' | sed "s|__BT_DIR__|$BT_DIR|g" > "$PI_AGENT_DIR/AGENTS.md"
+    if [ "$BT_READY" = "1" ]; then
+        cat <<'EOF' | sed "s|__BT_DIR__|$BT_DIR|g" > "$PI_AGENT_DIR/AGENTS.md"
 # 글로벌 규칙
 
 ## 환경변수 규칙
@@ -329,7 +341,26 @@ else
 - 이 구성은 시스템 미수정(로컬 sysroot) 방식이므로, apt 시스템 설치 등으로 대체하거나 보완하려고 시도하지 않는다.
 - 브라우저 관련 문제가 생기면 README.md의 트러블슈팅 절을 따른다.
 EOF
-    ok "AGENTS.md 기록 완료 (전역 규칙 + 헤드리스 브라우저 도구 규칙)"
+        ok "AGENTS.md 기록 완료 (전역 규칙 + 헤드리스 브라우저 도구 규칙)"
+    else
+        # 브라우저 미설치 환경(미지원 아키텍처 등) — 없는 도구를 가리키는 규칙은 뺀다
+        cat <<'EOF' > "$PI_AGENT_DIR/AGENTS.md"
+# 글로벌 규칙
+
+## 환경변수 규칙
+- `.bashrc` 파일을 읽는 행위를 금지한다.
+- `env` 명령이나 `echo`(또는 `printenv` 등)로 환경변수를 읽으려는 행위를 금지한다.
+- 환경변수 값이 필요한 작업이 있으면 사용자에게 직접 문의한다.
+
+## 설치 규칙
+- 프로그램이나 라이브러리를 설치할 때에는 설치 실행 전에 다음을 안내하고 사용자의 허락을 구할 것:
+  1. 기능 — 설치하려는 것이 무엇을 하는지
+  2. 설치 사유 — 왜 이 작업에 필요한지
+  3. 설치 방법 — 사용할 패키지 관리 도구(npm, pip, apt 등), 저장소/출처, 예상 용량, 시스템에 미치는 영향
+- 허락 없이 임의로 설치를 진행하지 않는다.
+EOF
+        ok "AGENTS.md 기록 완료 (전역 규칙만 — 브라우저 미설치라 브라우저 규칙 제외)"
+    fi
 
     # 5-2. settings.json — 없을 때만 기록 (기존 설정 존중)
     if [ -f "$PI_AGENT_DIR/settings.json" ]; then
@@ -357,16 +388,20 @@ else
     step 6 "설치 검증"
 
     # 6-1. webread 실동작 테스트 (Chromium + sysroot + playwright 전 경로 검증)
-    echo "    webread 테스트 (https://example.com)..."
-    if WR_OUT="$(timeout 120 "$BT_DIR/bin/webread" https://example.com 2>&1)"; then
-        echo "$WR_OUT" | head -1 | sed 's/^/        /'
-        case "$WR_OUT" in
-            TITLE:*) ok "헤드리스 브라우저 동작 정상" ;;
-            *)       warn "응답 형식 예상과 다름 (위 출력 확인)" ;;
-        esac
+    if [ "$BT_READY" = "1" ]; then
+        echo "    webread 테스트 (https://example.com)..."
+        if WR_OUT="$(timeout 120 "$BT_DIR/bin/webread" https://example.com 2>&1)"; then
+            echo "$WR_OUT" | head -1 | sed 's/^/        /'
+            case "$WR_OUT" in
+                TITLE:*) ok "헤드리스 브라우저 동작 정상" ;;
+                *)       warn "응답 형식 예상과 다름 (위 출력 확인)" ;;
+            esac
+        else
+            warn "webread 테스트 실패 — $BT_DIR/README.md 트러블슈팅(4.3) 참조"
+            echo "$WR_OUT" | tail -3 | sed 's/^/        /' >&2
+        fi
     else
-        warn "webread 테스트 실패 — $BT_DIR/README.md 트러블슈팅(4.3) 참조"
-        echo "$WR_OUT" | tail -3 | sed 's/^/        /' >&2
+        warn "browser-test 미설치 — 브라우저 검증 건너뜀"
     fi
 
     # 6-2. auto_dev_loop
@@ -386,7 +421,11 @@ echo "============================================================"
 echo "  pi 코딩에이전트 : $(command -v pi 2>/dev/null || echo '미설치')"
 echo "  Node.js         : $(node --version 2>/dev/null || echo '미설치')"
 echo "  PHP             : $(php -r 'echo PHP_VERSION;' 2>/dev/null || echo '미설치')"
-echo "  browser-test    : $BT_DIR"
+if [ "$BT_READY" = "1" ]; then
+    echo "  browser-test    : $BT_DIR"
+else
+    echo "  browser-test    : 미설치 (아키텍처 $ARCH — Chromium 미지원으로 건너뜀)"
+fi
 echo "  auto_dev_loop   : $ADL_DIR"
 echo "  pi 전역 규칙    : $PI_AGENT_DIR/AGENTS.md"
 echo
@@ -395,10 +434,15 @@ echo "  1) pi 를 실행해 API 키/인증을 설정하세요 (개인별 필수)
 echo "  2) 개발 서버 기동 (auto_dev_loop README 참조):"
 echo "       cd $ADL_DIR"
 echo "       setsid nohup bash start_server.sh > /tmp/php-server.log 2>&1 < /dev/null &"
+if [ "$BT_READY" = "1" ]; then
 echo "  3) 자동화 테스트용 헤드리스 크롬(9222) 기동 ($ADL_DIR/CHROME.md 0장 참조):"
 echo "       mkdir -p /tmp/chrome-debug-profile"
 echo "       setsid nohup $BT_DIR/bin/chrome-headless \\"
 echo "         --remote-debugging-port=9222 --user-data-dir=/tmp/chrome-debug-profile \\"
 echo "         about:blank > /tmp/chrome-debug.log 2>&1 < /dev/null &"
 echo "  4) 문서: $BT_DIR/README.md (브라우저), $ADL_DIR/README.md · CHROME.md · AGENTS.md (개발 루프)"
+else
+echo "  3) 문서: $ADL_DIR/README.md · CHROME.md · AGENTS.md (개발 루프)"
+echo "     ※ 브라우저(browser-test)는 이 아키텍처($ARCH)에서 미지원이라 설치되지 않았습니다."
+fi
 echo "============================================================"

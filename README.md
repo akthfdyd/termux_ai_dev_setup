@@ -70,6 +70,7 @@ WORKSPACE_DIR=/root/workspace bash install.sh   # 작업 루트 변경
 SKIP_APT=1 SKIP_PI=1 SKIP_BROWSER=1 SKIP_ADL=1 SKIP_PICONF=1 SKIP_VERIFY=1 bash install.sh
                                                 # 단계별 건너뛰기 (재실행/부분 재설치)
 ADL_BRANCH=main bash install.sh                 # auto_dev_loop 브랜치 변경
+FORCE_BROWSER=1 bash install.sh                 # 미지원 아키텍처에서도 브라우저 설치 강제 시도
 ```
 
 ## 문제 해결
@@ -78,5 +79,6 @@ ADL_BRANCH=main bash install.sh                 # auto_dev_loop 브랜치 변경
 - **Chromium 실행 시 라이브러리 not found** → `browser-test/README.md` §4.3 (부족한 패키지 .deb 를 `debs/` 에 추가 후 재실행)
 - **pi 를 못 찾음** → 셸을 다시 열거나 `~/.local/share/pi-node/node-v*/bin` 을 PATH 에 추가
 - **아키텍처** → aarch64(검증 환경, 레포의 arm64 .deb 사용), x86_64(자동 대응 — sysroot 를 설치 시점 apt 로 구성),
-  그 외(riscv64 등)는 playwright 가 리눅스 Chromium 빌드를 제공하지 않아 미지원
+  그 외(armv7, riscv64 등)는 playwright 가 리눅스 Chromium 빌드를 제공하지 않아 **브라우저만 자동 건너뛰고**
+  pi · auto_dev_loop 등 나머지는 그대로 설치된다 (굳이 시도하려면 `FORCE_BROWSER=1` 로 재실행)
 - **스크린샷/PDF 의 글자가 □ 로 깨짐** → 폰트 미설치 때문 (텍스트 추출에는 영향 없음). `browser-test/README.md` §2.3 참조
