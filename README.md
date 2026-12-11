@@ -1,0 +1,80 @@
+# ai_dev_setup — auto_dev_loop 공유 개발환경 원샷 설치 스크립트
+
+내가 쓰는 auto_dev_loop 개발/사용 환경(pi 코딩 에이전트 + 헤드리스 브라우저 + auto_dev_loop)을
+**다른 사람의 Android Termux + Ubuntu(proot) 환경에 한 줄로** 구축해 주는 설치 스크립트.
+
+## 받은 사람이 할 일 (전부 이것)
+
+Termux 에서 Ubuntu(proot) 로 진입한 뒤:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/akthfdyd/ai_dev_setup/main/install.sh | bash
+```
+
+끝. **재실행 = 업데이트**(멱등) — 이미 설치된 것은 건너뛰고, git 저장소는 `git pull` 로 갱신된다.
+
+## 설치되는 것 / 만들어지는 것
+
+| 대상 | 위치 | 비고 |
+|---|---|---|
+| apt 패키지 | 시스템 | git, curl, ca-certificates, php-cli — 설치 시점 apt 최신 버전 |
+| pi 코딩 에이전트 | `~/.local/share/pi-node/` | pi.dev 공식 설치 스크립트 (Node.js 22+ 포함) |
+| browser-test | `/root/workspace/browser-test/` | [github.com/akthfdyd/browser-test](https://github.com/akthfdyd/browser-test) 클론 후 구성 (아래 상세) |
+| auto_dev_loop | `/root/workspace/auto_dev_loop/` | [github.com/akthfdyd/auto_dev_loop](https://github.com/akthfdyd/auto_dev_loop) 클론 (feature/termux) |
+| pi 전역 규칙 | `~/.pi/agent/AGENTS.md` | 환경변수/설치/헤드리스 브라우저 규칙. 기존 파일 있으면 백업 후 교체 |
+| pi 기본 설정 | `~/.pi/agent/settings.json` | 없을 때만 생성 (기존 설정 존중) |
+
+### browser-test 구성 방식 (시스템 미수정)
+
+시스템에 apt 로 브라우저 관련 패키지를 **하나도 설치하지 않는다**. 전부 `browser-test/` 안에:
+
+- `node_modules/` — playwright-core (npm)
+- `$HOME/.cache/ms-playwright/chromium_headless_shell-*/` — Chromium headless shell 바이너리
+- `sysroot/` — 실행에 필요한 공유 라이브러리 75개분. 레포에 포함된 `.deb` 를 **압축만 푼 것** (설치 아님, 시스템 무영향)
+- `bin/webread` — URL → 제목+본문 텍스트 추출 (JS 렌더링 포함)
+- `bin/chrome-headless` — chromium CLI 래퍼 (`--dump-dom`, 스크린샷 등)
+- `README.md` — 브라우저 도구 사용법 (pi 에이전트가 문제 해결 시 읽는 문서)
+
+래퍼/스크립트는 자기 위치 기준으로 동작하므로 `WORKSPACE_DIR` 을 바꿔 설치해도 된다.
+
+완전 제거: `rm -rf /root/workspace/browser-test ~/.cache/ms-playwright`
+
+## 용량 / 네트워크
+
+- 다운로드 합계 약 350MB 내외 (apt 패키지 + Chromium shell + Node.js + 레포 클론)
+- 도달 필요: ports.ubuntu.com, pi.dev, npm registry, playwright CDN, github.com
+
+## 받은 사람이 따로 해야 할 것
+
+- **pi 인증**: `pi` 를 실행해 본인 API 키를 등록 (auth 는 개인별 — 설치 스크립트가 절대 만지지 않음)
+- settings.json 의 기본 모델(`z-ai/glm-5.3-flash`, provider nvidia)은 취향대로 수정
+
+## 배포자(나) 절차
+
+이 설치 방식에서는 별도 "키트 조립"이 없다. 세 레포가 곧 배포물:
+
+| 레포 | 역할 |
+|---|---|
+| `akthfdyd/ai_dev_setup` | 설치 스크립트 (이 폴더) |
+| `akthfdyd/browser-test` | 브라우저 자동화 환경 (래퍼·README·.deb 75개) — `/root/workspace/browser-test` |
+| `akthfdyd/auto_dev_loop` | 개발 루프 본체 — `/root/workspace/auto_dev_loop` (feature/termux) |
+
+1. 각 폴더에서 작업 → 커밋 → `git push` (SSH 인증)
+2. 새로 받는 사람은 위 원라이너 한 줄로 끝
+
+### 커스텀 설치 (환경변수)
+
+```bash
+WORKSPACE_DIR=/root/workspace bash install.sh   # 작업 루트 변경
+SKIP_APT=1 SKIP_PI=1 SKIP_BROWSER=1 SKIP_ADL=1 SKIP_PICONF=1 SKIP_VERIFY=1 bash install.sh
+                                                # 단계별 건너뛰기 (재실행/부분 재설치)
+ADL_BRANCH=main bash install.sh                 # auto_dev_loop 브랜치 변경
+```
+
+## 문제 해결
+
+- **"클론 실패"** → 세 레포가 모두 공개(public)인지, 브랜치 이름(`feature/termux`)이 맞는지 확인
+- **Chromium 실행 시 라이브러리 not found** → `browser-test/README.md` §4.3 (부족한 패키지 .deb 를 `debs/` 에 추가 후 재실행)
+- **pi 를 못 찾음** → 셸을 다시 열거나 `~/.local/share/pi-node/node-v*/bin` 을 PATH 에 추가
+- **aarch64 가 아닌 환경** → 이 스크립트의 Chromium 바이너리는 arm64 전용. 동작하지 않음
+- **스크린샷/PDF 의 글자가 □ 로 깨짐** → 폰트 미설치 때문 (텍스트 추출에는 영향 없음). `browser-test/README.md` §2.3 참조

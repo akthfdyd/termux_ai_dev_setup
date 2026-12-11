@@ -1,0 +1,361 @@
+#!/usr/bin/env bash
+# ============================================================================
+# ai_dev_setup — auto_dev_loop 공유 개발환경 원샷 설치
+# (Android Termux + Ubuntu proot, aarch64 전용)
+#
+# 사용법:
+#   curl -fsSL https://raw.githubusercontent.com/akthfdyd/ai_dev_setup/main/install.sh | bash
+#   (또는 이 파일을 내려받아 bash install.sh)
+#
+# 설치/구성되는 것:
+#   1. apt 패키지        : git, curl, ca-certificates, php-cli (시스템 설치, apt 최신 버전)
+#   2. pi 코딩 에이전트  : pi.dev 공식 설치 스크립트 (Node.js 22+ 포함, ~/.local/share/pi-node)
+#   3. browser-test      : github.com/akthfdyd/browser-test 클론 후 자동화 환경 구성
+#                          - playwright-core (npm)
+#                          - Chromium headless shell (~/.cache/ms-playwright)
+#                          - 실행 라이브러리 sysroot (레포의 .deb 75개를 압축만 품 — 설치 아님)
+#   4. auto_dev_loop     : github.com/akthfdyd/auto_dev_loop 클론 (feature/termux)
+#   5. pi 에이전트 설정  : ~/.pi/agent/AGENTS.md (전역 규칙 + 브라우저 도구 규칙), settings.json
+#
+# 재실행 = 업데이트: 이미 있는 것은 건너뛰고, git 저장소는 pull 로 갱신(멱등)
+#
+# 환경변수로 조정 가능 (기본값):
+#   WORKSPACE_DIR=/root/workspace                    작업 루트
+#   BT_REPO_URL=https://github.com/akthfdyd/browser-test.git
+#   ADL_REPO_URL=https://github.com/akthfdyd/auto_dev_loop.git
+#   ADL_BRANCH=feature/termux
+#   SKIP_APT=1 SKIP_PI=1 SKIP_BROWSER=1 SKIP_ADL=1 SKIP_PICONF=1 SKIP_VERIFY=1
+#                                                    해당 단계 건너뛰기
+#
+# 용량: 약 350MB 내외 (apt 패키지 + Chromium shell + Node.js + 레포 클론)
+# 네트워크: ports.ubuntu.com, pi.dev, npm registry, playwright CDN, github.com
+# ============================================================================
+set -u
+
+# ---------------- 설정 ----------------
+WORKSPACE_DIR="${WORKSPACE_DIR:-/root/workspace}"
+BT_DIR="$WORKSPACE_DIR/browser-test"
+ADL_DIR="$WORKSPACE_DIR/auto_dev_loop"
+BT_DIR_DEFAULT="/root/workspace/browser-test"
+BT_REPO_URL="${BT_REPO_URL:-https://github.com/akthfdyd/browser-test.git}"
+ADL_REPO_URL="${ADL_REPO_URL:-https://github.com/akthfdyd/auto_dev_loop.git}"
+ADL_BRANCH="${ADL_BRANCH:-feature/termux}"
+PI_AGENT_DIR="$HOME/.pi/agent"
+
+# browser-test sysroot 를 구성할 .deb 패키지 75개 (Ubuntu 26.04 arm64 기준 이름).
+# 레포의 debs/ 에 원본이 포함되어 오고, 없는 것만 apt 최신 버전으로 보충해
+# sysroot 에 "압축만" 푼다 — 시스템 설치 아님.
+DEB_PACKAGES="
+alsa-topology-conf alsa-ucm-conf at-spi2-common at-spi2-core dbus dbus-bin dbus-daemon
+dbus-session-bus-common dbus-system-bus-common dbus-user-session
+dconf-gsettings-backend dconf-service dmsetup gsettings-desktop-schemas
+libapparmor1 libasound2-data libasound2t64 libatk1.0-0t64 libatomic1 libatspi2.0-0t64
+libcryptsetup12 libdbus-1-3 libdconf1 libdevmapper1.02.1 libdrm-amdgpu1 libdrm-common
+libdrm2 libelf1t64 libgbm1 libglib2.0-0t64 libglib2.0-data libjson-c5 libkmod2 libllvm21
+libnspr4 libnss-systemd libnss3 libpam-systemd libpython3-stdlib libsensors-config
+libsensors5 libsystemd-shared libx11-xcb1 libxcb-dri3-0 libxcb-present0 libxcb-randr0
+libxcb-sync1 libxcb-xfixes0 libxcomposite1 libxdamage1 libxfixes3 libxi6 libxkbcommon0
+libxml2-16 libxrandr2 libxrender1 libxres1 libxshmfence1 libxtst6 linux-sysctl-defaults
+mesa-libgallium python3 python3-minimal python3.14 python3.14-minimal shared-mime-info
+systemd systemd-cryptsetup systemd-resolved systemd-sysv systemd-timesyncd
+user-session-migration x11-common xdg-user-dirs xkb-data
+"
+
+# ---------------- 공통 유틸 ----------------
+step()  { echo; echo "==> [$1] $2"; }
+ok()    { echo "    OK: $1"; }
+warn()  { echo "    경고: $1" >&2; }
+die()   { echo "    오류: $1" >&2; exit 1; }
+
+# pi 가 설치하는 Node.js bin 디렉터리를 PATH 앞에 붙임 (이 스크립트 내 node/npm/npx 확보용)
+ensure_pi_node_path() {
+    local d
+    d="$(ls -d "$HOME"/.local/share/pi-node/node-v*/bin 2>/dev/null | sort -V | tail -1)"
+    if [ -n "$d" ]; then
+        case ":$PATH:" in
+            *":$d:"*) ;;
+            *) export PATH="$d:$PATH" ;;
+        esac
+    fi
+}
+
+# git 저장소 확보 공통 함수: 없으면 클론, 있으면 pull(멱등 업데이트)
+# 사용: ensure_repo <디렉터리> <저장소URL> [브랜치]
+ensure_repo() {
+    local dir="$1" url="$2" branch="${3:-}"
+    if [ -d "$dir/.git" ]; then
+        if (cd "$dir" && git pull --ff-only -q >/dev/null 2>&1); then
+            ok "git pull 갱신 ($(git -C "$dir" log --oneline -1 | head -c 60))"
+        else
+            warn "git pull 실패(로컬 변경/네트워크?) — 기존 상태 유지"
+        fi
+    elif [ -e "$dir" ] && [ -n "$(ls -A "$dir" 2>/dev/null)" ]; then
+        warn "$dir 가 이미 존재(git 저장소 아님) — 건드리지 않음"
+    else
+        mkdir -p "$WORKSPACE_DIR"
+        if [ -n "$branch" ]; then
+            git clone -q -b "$branch" "$url" "$dir" || die "클론 실패: $url (브랜치 '$branch', 레포 공개 여부 확인)"
+        else
+            git clone -q "$url" "$dir" || die "클론 실패: $url (레포 공개 여부 확인)"
+        fi
+        ok "클론 완료 ($(git -C "$dir" log --oneline -1 | head -c 60))"
+    fi
+}
+
+# ---------------- STEP 0: 사전 점검 ----------------
+step 0 "사전 점검"
+
+[ "$(uname -m)" = "aarch64" ] || warn "aarch64 가 아닌 환경입니다 ($(uname -m)). Chromium 바이너리가 arm64 용이라 동작하지 않을 수 있습니다."
+[ "$(id -u)" = "0" ] || warn "root 가 아닙니다. 기본 경로(/root/workspace)를 쓰려면 WORKSPACE_DIR 을 지정하세요."
+[ -d /data/data/com.termux ] || warn "Termux proot 환경으로 보이지 않습니다 (이 설치 세트는 Termux+Ubuntu proot 전용 설계입니다)."
+
+command -v git >/dev/null 2>&1 && ok "git 준비됨" || echo "    (git 이 아직 없음 — STEP 1 에서 설치됨)"
+
+# ---------------- STEP 1: apt 패키지 ----------------
+if [ "${SKIP_APT:-0}" = "1" ]; then
+    step 1 "apt 패키지 — 건너뜀 (SKIP_APT=1)"
+else
+    step 1 "apt 패키지 설치 (git, curl, ca-certificates, php-cli)"
+
+    MISSING=""
+    for p in git curl ca-certificates php-cli; do
+        dpkg -s "$p" >/dev/null 2>&1 || MISSING="$MISSING $p"
+    done
+
+    if [ -z "$MISSING" ]; then
+        ok "필요 apt 패키지가 모두 이미 설치되어 있음"
+    else
+        echo "    설치 대상:$MISSING"
+        export DEBIAN_FRONTEND=noninteractive
+        apt-get update -qq || die "apt-get update 실패 — 네트워크/저장소 확인"
+        apt-get install -y -qq $MISSING || die "apt-get install 실패"
+    fi
+
+    command -v git >/dev/null 2>&1 || die "git 설치 확인 실패"
+    command -v php >/dev/null 2>&1 || die "php 설치 확인 실패"
+    ok "git $(git --version | awk '{print $3}') / php $(php -r 'echo PHP_VERSION;')"
+fi
+
+# ---------------- STEP 2: pi 코딩 에이전트 ----------------
+ensure_pi_node_path
+if [ "${SKIP_PI:-0}" = "1" ]; then
+    step 2 "pi 코딩 에이전트 — 건너뜀 (SKIP_PI=1)"
+elif command -v pi >/dev/null 2>&1; then
+    step 2 "pi 코딩 에이전트 — 이미 설치됨"
+    ok "pi $(pi --version 2>/dev/null || echo '?') ($(command -v pi))"
+else
+    step 2 "pi 코딩 에이전트 설치 (pi.dev 공식 설치 스크립트 — Node.js 22+ 포함)"
+    command -v curl >/dev/null 2>&1 || die "curl 이 없습니다. STEP 1 이 정상 실행됐는지 확인하세요."
+    curl -fsSL https://pi.dev/install.sh | sh || die "pi 설치 실패"
+    ensure_pi_node_path
+    command -v pi >/dev/null 2>&1 || die "pi 설치 후에도 명령을 찾지 못했습니다. 셸을 다시 열고 재실행해 보세요."
+    ok "pi $(pi --version 2>/dev/null || echo '?')"
+fi
+ensure_pi_node_path
+command -v node >/dev/null 2>&1 || die "node 를 찾지 못했습니다 (pi 설치 확인 필요)"
+command -v npm  >/dev/null 2>&1 || die "npm 을 찾지 못했습니다 (pi 설치 확인 필요)"
+ok "node $(node --version) / npm $(npm --version)"
+
+# ---------------- STEP 3: browser-test (헤드리스 브라우저 환경) ----------------
+if [ "${SKIP_BROWSER:-0}" = "1" ]; then
+    step 3 "browser-test — 건너뜀 (SKIP_BROWSER=1)"
+else
+    step 3 "browser-test 설치/갱신 ($BT_DIR — 시스템 미수정 로컬 sysroot 방식)"
+
+    # 3-0. 클론 또는 갱신 (래퍼/README/deb 는 레포가 진실의 원천)
+    ensure_repo "$BT_DIR" "$BT_REPO_URL"
+    [ -f "$BT_DIR/bin/webread" ] || die "$BT_DIR/bin/webread 없음 — 레포 내용 확인 필요: $BT_REPO_URL"
+    chmod +x "$BT_DIR"/bin/* 2>/dev/null || true
+
+    # 3-1. playwright-core
+    if [ -d "$BT_DIR/node_modules/playwright-core" ]; then
+        ok "playwright-core 이미 설치됨"
+    else
+        echo "    npm install playwright-core 진행 중..."
+        (cd "$BT_DIR" && npm install --no-fund --no-audit) || die "playwright-core npm 설치 실패"
+        ok "playwright-core 설치 완료"
+    fi
+
+    # 3-2. Chromium headless shell (~/.cache/ms-playwright)
+    if ls -d "$HOME"/.cache/ms-playwright/chromium_headless_shell-* >/dev/null 2>&1; then
+        ok "Chromium headless shell 이미 설치됨 ($HOME/.cache/ms-playwright)"
+    else
+        echo "    Chromium headless shell 다운로드 중 (수 분 소요)..."
+        (cd "$BT_DIR" && npx playwright-core install chromium --only-shell) || die "Chromium headless shell 설치 실패"
+        ok "Chromium headless shell 설치 완료"
+    fi
+
+    # 3-3. sysroot: 레포의 .deb 들을 압축만 품 (설치 아님). 새 .deb 가 생기면 재구성.
+    LIBP="$BT_DIR/sysroot/usr/lib/aarch64-linux-gnu:$BT_DIR/sysroot/lib/aarch64-linux-gnu"
+    STAMP="$BT_DIR/sysroot/.sysroot-built"
+    NEED_BUILD=1
+    if [ -f "$STAMP" ]; then
+        NEWER="$(find "$BT_DIR/debs" -name '*.deb' -newer "$STAMP" -print -quit 2>/dev/null || true)"
+        if [ -z "$NEWER" ]; then
+            NEED_BUILD=0
+            ok "sysroot 이미 최신 (새 .deb 없음)"
+        fi
+    fi
+    if [ "$NEED_BUILD" = "1" ]; then
+        echo "    실행 라이브러리 준비 중 (레포 .deb 압축 해제 + 부족분 apt 보충)..."
+
+        # 레포에 없는 패키지는 apt 에서 보충 (릴리스가 바뀌어 사라진 이름은 기록만 하고 계속)
+        FAILED=""
+        ( cd "$BT_DIR/debs"
+          for p in $DEB_PACKAGES; do
+              ls "${p}_"*.deb >/dev/null 2>&1 || apt-get download -q "$p" >/dev/null 2>&1 || FAILED="$FAILED $p"
+          done
+          echo "$FAILED" > /tmp/ai_dev_setup_deb_failed
+        )
+        FAILED="$(cat /tmp/ai_dev_setup_deb_failed 2>/dev/null || echo '')"
+
+        mkdir -p "$BT_DIR/sysroot"
+        n_extracted=0
+        for d in "$BT_DIR"/debs/*.deb; do
+            [ -e "$d" ] || continue
+            dpkg -x "$d" "$BT_DIR/sysroot/" || warn "압축 해제 실패: $(basename "$d")"
+            n_extracted=$((n_extracted + 1))
+        done
+        touch "$STAMP"
+        ok "sysroot 구성 완료 — .deb ${n_extracted}개 압축 해제 (설치 아님, 시스템 무영향)"
+
+        [ -n "$FAILED" ] && warn "apt 보충 실패:$FAILED (대부분 무방 — 아래 ldd 확인 참조)"
+
+        # 누락 라이브러리 검증
+        SHELL_BIN="$(ls -d "$HOME"/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux-arm64/chrome-headless-shell 2>/dev/null | tail -1)"
+        if [ -n "$SHELL_BIN" ]; then
+            NOTFOUND="$(LD_LIBRARY_PATH="$LIBP" ldd "$SHELL_BIN" 2>/dev/null | grep 'not found' || true)"
+            if [ -n "$NOTFOUND" ]; then
+                warn "Chromium 실행 라이브러리 일부 누락:"
+                echo "$NOTFOUND" | sed 's/^/        /' >&2
+                warn "→ README(트러블슈팅 4.3)대로 부족한 패키지 .deb 를 debs/ 에 추가하고 재실행하세요."
+            else
+                ok "Chromium 공유 라이브러리 전부 해소됨"
+            fi
+        fi
+    fi
+
+    # 3-4. 기본 경로가 아닌 곳에 설치한 경우 문서 내 경로 조정
+    #      (래퍼는 자기 위치 기준 동작하므로 README 만 치환하면 충분)
+    if [ "$BT_DIR" != "$BT_DIR_DEFAULT" ] && grep -q "$BT_DIR_DEFAULT" "$BT_DIR/README.md" 2>/dev/null; then
+        sed -i "s|$BT_DIR_DEFAULT|$BT_DIR|g" "$BT_DIR/README.md"
+        ok "README 경로를 실제 설치 위치($BT_DIR)로 조정"
+    fi
+fi
+
+# ---------------- STEP 4: auto_dev_loop ----------------
+if [ "${SKIP_ADL:-0}" = "1" ]; then
+    step 4 "auto_dev_loop — 건너뜀 (SKIP_ADL=1)"
+else
+    step 4 "auto_dev_loop 설치/갱신 ($ADL_DIR, 브랜치 $ADL_BRANCH)"
+    ensure_repo "$ADL_DIR" "$ADL_REPO_URL" "$ADL_BRANCH"
+fi
+
+# ---------------- STEP 5: pi 에이전트 설정 (브라우저 도구 규칙 등) ----------------
+if [ "${SKIP_PICONF:-0}" = "1" ]; then
+    step 5 "pi 에이전트 설정 — 건너뜀 (SKIP_PICONF=1)"
+else
+    step 5 "pi 에이전트 설정 ($PI_AGENT_DIR)"
+
+    mkdir -p "$PI_AGENT_DIR"
+
+    # 5-1. 전역 AGENTS.md (브라우저 도구 사용 규칙 포함). 기존 것은 백업 후 교체.
+    if [ -f "$PI_AGENT_DIR/AGENTS.md" ]; then
+        BAK="$PI_AGENT_DIR/AGENTS.md.bak.$(date +%Y%m%d%H%M%S)"
+        cp -a "$PI_AGENT_DIR/AGENTS.md" "$BAK"
+        warn "기존 AGENTS.md 백업: $BAK"
+    fi
+    cat <<'EOF' | sed "s|__BT_DIR__|$BT_DIR|g" > "$PI_AGENT_DIR/AGENTS.md"
+# 글로벌 규칙
+
+## 환경변수 규칙
+- `.bashrc` 파일을 읽는 행위를 금지한다.
+- `env` 명령이나 `echo`(또는 `printenv` 등)로 환경변수를 읽으려는 행위를 금지한다.
+- 환경변수 값이 필요한 작업이 있으면 사용자에게 직접 문의한다.
+
+## 설치 규칙
+- 프로그램이나 라이브러리를 설치할 때에는 설치 실행 전에 다음을 안내하고 사용자의 허락을 구할 것:
+  1. 기능 — 설치하려는 것이 무엇을 하는지
+  2. 설치 사유 — 왜 이 작업에 필요한지
+  3. 설치 방법 — 사용할 패키지 관리 도구(npm, pip, apt 등), 저장소/출처, 예상 용량, 시스템에 미치는 영향
+- 허락 없이 임의로 설치를 진행하지 않는다.
+
+## 헤드리스 브라우저 규칙
+- 웹페이지 읽기, JS 렌더링, 검색 결과 확인 등 브라우저가 필요하면 `__BT_DIR__/README.md`를 먼저 읽고 그 방법대로 사용한다.
+- 기본 도구: `bin/webread <URL>` (텍스트 추출), `bin/chrome-headless --dump-dom <URL>` (DOM 분석).
+- 이 구성은 시스템 미수정(로컬 sysroot) 방식이므로, apt 시스템 설치 등으로 대체하거나 보완하려고 시도하지 않는다.
+- 브라우저 관련 문제가 생기면 README.md의 트러블슈팅 절을 따른다.
+EOF
+    ok "AGENTS.md 기록 완료 (전역 규칙 + 헤드리스 브라우저 도구 규칙)"
+
+    # 5-2. settings.json — 없을 때만 기록 (기존 설정 존중)
+    if [ -f "$PI_AGENT_DIR/settings.json" ]; then
+        ok "settings.json 이미 존재 — 건드리지 않음"
+    else
+        cat > "$PI_AGENT_DIR/settings.json" <<'EOF'
+{
+  "theme": "dark",
+  "defaultProvider": "nvidia",
+  "defaultModel": "z-ai/glm-5.3-flash",
+  "defaultThinkingLevel": "high"
+}
+EOF
+        ok "settings.json 기록 완료 (provider/model 기본값 — 인증은 개인별 설정 필요)"
+    fi
+
+    echo "    ※ API 키/인증(auth)은 개인별 설정입니다. pi 를 실행해 본인 키를 등록하세요."
+    echo "    ※ auth.json 은 이 설치 스크립트가 절대 만지지 않습니다."
+fi
+
+# ---------------- STEP 6: 검증 ----------------
+if [ "${SKIP_VERIFY:-0}" = "1" ]; then
+    step 6 "검증 — 건너뜀 (SKIP_VERIFY=1)"
+else
+    step 6 "설치 검증"
+
+    # 6-1. webread 실동작 테스트 (Chromium + sysroot + playwright 전 경로 검증)
+    echo "    webread 테스트 (https://example.com)..."
+    if WR_OUT="$(timeout 120 "$BT_DIR/bin/webread" https://example.com 2>&1)"; then
+        echo "$WR_OUT" | head -1 | sed 's/^/        /'
+        case "$WR_OUT" in
+            TITLE:*) ok "헤드리스 브라우저 동작 정상" ;;
+            *)       warn "응답 형식 예상과 다름 (위 출력 확인)" ;;
+        esac
+    else
+        warn "webread 테스트 실패 — $BT_DIR/README.md 트러블슈팅(4.3) 참조"
+        echo "$WR_OUT" | tail -3 | sed 's/^/        /' >&2
+    fi
+
+    # 6-2. auto_dev_loop
+    [ -d "$ADL_DIR" ] && ok "auto_dev_loop: $ADL_DIR ($(git -C "$ADL_DIR" branch --show-current 2>/dev/null || echo '?'))" \
+                      || warn "auto_dev_loop 없음"
+
+    # 6-3. pi / php
+    command -v pi >/dev/null 2>&1 && ok "pi: $(pi --version 2>/dev/null || echo '설치됨')"
+    ok "php: $(php -r 'echo PHP_VERSION;' 2>/dev/null || echo '없음')"
+fi
+
+# ---------------- 완료 안내 ----------------
+echo
+echo "============================================================"
+echo " 설치 완료!"
+echo "============================================================"
+echo "  pi 코딩에이전트 : $(command -v pi 2>/dev/null || echo '미설치')"
+echo "  Node.js         : $(node --version 2>/dev/null || echo '미설치')"
+echo "  PHP             : $(php -r 'echo PHP_VERSION;' 2>/dev/null || echo '미설치')"
+echo "  browser-test    : $BT_DIR"
+echo "  auto_dev_loop   : $ADL_DIR"
+echo "  pi 전역 규칙    : $PI_AGENT_DIR/AGENTS.md"
+echo
+echo " 다음 단계:"
+echo "  1) pi 를 실행해 API 키/인증을 설정하세요 (개인별 필수)."
+echo "  2) 개발 서버 기동 (auto_dev_loop README 참조):"
+echo "       cd $ADL_DIR"
+echo "       setsid nohup bash start_server.sh > /tmp/php-server.log 2>&1 < /dev/null &"
+echo "  3) 자동화 테스트용 헤드리스 크롬(9222) 기동 ($ADL_DIR/CHROME.md 0장 참조):"
+echo "       mkdir -p /tmp/chrome-debug-profile"
+echo "       setsid nohup $BT_DIR/bin/chrome-headless \\"
+echo "         --remote-debugging-port=9222 --user-data-dir=/tmp/chrome-debug-profile \\"
+echo "         about:blank > /tmp/chrome-debug.log 2>&1 < /dev/null &"
+echo "  4) 문서: $BT_DIR/README.md (브라우저), $ADL_DIR/README.md · CHROME.md · AGENTS.md (개발 루프)"
+echo "============================================================"
