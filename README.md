@@ -8,7 +8,7 @@
 Termux 에서 Ubuntu(proot) 로 진입한 뒤:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/akthfdyd/ai_dev_setup/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/install.sh | bash
 ```
 
 끝. **재실행 = 업데이트**(멱등) — 이미 설치된 것은 건너뛰고, git 저장소는 `git pull` 로 갱신된다.
@@ -19,7 +19,7 @@ curl -fsSL https://raw.githubusercontent.com/akthfdyd/ai_dev_setup/main/install.
 |---|---|---|
 | apt 패키지 | 시스템 | git, curl, ca-certificates, php-cli — 설치 시점 apt 최신 버전 |
 | pi 코딩 에이전트 | `~/.local/share/pi-node/` | pi.dev 공식 설치 스크립트 (Node.js 22+ 포함) |
-| browser-test | `/root/workspace/browser-test/` | [github.com/akthfdyd/browser-test](https://github.com/akthfdyd/browser-test) 클론 후 구성 (아래 상세) |
+| browser-test | `/root/workspace/browser-test/` | [github.com/akthfdyd/termux_browser_test](https://github.com/akthfdyd/termux_browser_test) 클론 후 구성 (아래 상세) |
 | auto_dev_loop | `/root/workspace/auto_dev_loop/` | [github.com/akthfdyd/auto_dev_loop](https://github.com/akthfdyd/auto_dev_loop) 클론 (feature/termux) |
 | pi 전역 규칙 | `~/.pi/agent/AGENTS.md` | 환경변수/설치/헤드리스 브라우저 규칙. 기존 파일 있으면 백업 후 교체 |
 | pi 기본 설정 | `~/.pi/agent/settings.json` | 없을 때만 생성 (기존 설정 존중) |
@@ -55,8 +55,8 @@ curl -fsSL https://raw.githubusercontent.com/akthfdyd/ai_dev_setup/main/install.
 
 | 레포 | 역할 |
 |---|---|
-| `akthfdyd/ai_dev_setup` | 설치 스크립트 (이 폴더) |
-| `akthfdyd/browser-test` | 브라우저 자동화 환경 (래퍼·README·.deb 75개) — `/root/workspace/browser-test` |
+| `akthfdyd/termux_ai_dev_setup` | 설치 스크립트 (이 폴더) |
+| `akthfdyd/termux_browser_test` | 브라우저 자동화 환경 (래퍼·README·.deb 75개) — `/root/workspace/browser-test` |
 | `akthfdyd/auto_dev_loop` | 개발 루프 본체 — `/root/workspace/auto_dev_loop` (feature/termux) |
 
 1. 각 폴더에서 작업 → 커밋 → `git push` (SSH 인증)

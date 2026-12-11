@@ -4,7 +4,7 @@
 # (Android Termux + Ubuntu proot, aarch64 전용)
 #
 # 사용법:
-#   curl -fsSL https://raw.githubusercontent.com/akthfdyd/ai_dev_setup/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/install.sh | bash
 #   (또는 이 파일을 내려받아 bash install.sh)
 #
 # 설치/구성되는 것:
@@ -21,7 +21,7 @@
 #
 # 환경변수로 조정 가능 (기본값):
 #   WORKSPACE_DIR=/root/workspace                    작업 루트
-#   BT_REPO_URL=https://github.com/akthfdyd/browser-test.git
+#   BT_REPO_URL=https://github.com/akthfdyd/termux_browser_test.git
 #   ADL_REPO_URL=https://github.com/akthfdyd/auto_dev_loop.git
 #   ADL_BRANCH=feature/termux
 #   SKIP_APT=1 SKIP_PI=1 SKIP_BROWSER=1 SKIP_ADL=1 SKIP_PICONF=1 SKIP_VERIFY=1
@@ -37,7 +37,7 @@ WORKSPACE_DIR="${WORKSPACE_DIR:-/root/workspace}"
 BT_DIR="$WORKSPACE_DIR/browser-test"
 ADL_DIR="$WORKSPACE_DIR/auto_dev_loop"
 BT_DIR_DEFAULT="/root/workspace/browser-test"
-BT_REPO_URL="${BT_REPO_URL:-https://github.com/akthfdyd/browser-test.git}"
+BT_REPO_URL="${BT_REPO_URL:-https://github.com/akthfdyd/termux_browser_test.git}"
 ADL_REPO_URL="${ADL_REPO_URL:-https://github.com/akthfdyd/auto_dev_loop.git}"
 ADL_BRANCH="${ADL_BRANCH:-feature/termux}"
 PI_AGENT_DIR="$HOME/.pi/agent"
