@@ -17,7 +17,10 @@
 #                          - Chromium headless shell (~/.cache/ms-playwright)
 #                          - 실행 라이브러리 sysroot (레포의 .deb 75개를 압축만 품 — 설치 아님)
 #   4. auto_dev_loop     : github.com/akthfdyd/auto_dev_loop 클론 (feature/termux)
-#   5. pi 에이전트 설정  : ~/.pi/agent/AGENTS.md (전역 규칙 + 브라우저 도구 규칙), settings.json
+#   5. pi 에이전트 설정  : ~/.pi/agent/AGENTS.md (전역 규칙 + 브라우저 도구 규칙), settings.json,
+#                          PATH 등록(~/.bashrc 마커 블록), devloop 단축 명령(어디서든 auto_dev_loop 에서 pi 시작)
+#
+# 설치 끝나면 auto_dev_loop 폴더에서 pi 가 자동 실행됨 (PI_AUTOSTART=0 으로 끌 수 있음)
 #
 # 재실행 = 업데이트: 이미 있는 것은 건너뛰고, git 저장소는 pull 로 갱신(멱등)
 #
@@ -457,6 +460,46 @@ EOF
         ok "settings.json 기록 완료 (provider/model 기본값 — 인증은 개인별 설정 필요)"
     fi
 
+    # 5-3. PATH 등록 — 비대화형 설치라 pi.dev 설치기의 "PATH 추가" 프롬프트가 건너뛰어졌으므로
+    #      여기서 .bashrc 에 마커 블록으로 추가 (중복 실행 방지)
+    if command -v pi >/dev/null 2>&1; then
+        PI_BIN_DIR="$(dirname "$(command -v pi)")"
+        if grep -qF "[ai_dev_setup pi PATH]" "$HOME/.bashrc" 2>/dev/null; then
+            ok "PATH 등록 이미 있음 (~/.bashrc)"
+        else
+            printf '\n# [ai_dev_setup pi PATH]\nexport PATH="%s:$PATH"\n' "$PI_BIN_DIR" >> "$HOME/.bashrc"
+            ok "PATH 등록 완료 (~/.bashrc — 새 셸부터 pi 명령 사용 가능)"
+        fi
+    fi
+
+    # 5-4. devloop 단축 명령 — 한 줄로 auto_dev_loop 폴더에서 pi 시작 (초보자용 진입점)
+    DEVLOOP_BIN=""
+    for DD in /usr/local/bin "$HOME/.local/bin"; do
+        if [ -d "$DD" ] && [ -w "$DD" ]; then DEVLOOP_BIN="$DD/devloop"; break; fi
+    done
+    if [ -n "$DEVLOOP_BIN" ]; then
+        cat > "$DEVLOOP_BIN" <<DEVLOOP_EOF
+#!/usr/bin/env bash
+# devloop — auto_dev_loop 폴더에서 pi 코딩 에이전트 실행 (ai_dev_setup 설치 스크립트가 생성)
+# 사용법: devloop
+set -u
+ADL_DIR="$ADL_DIR"
+cd "\$ADL_DIR" 2>/dev/null || { echo "auto_dev_loop 폴더(\$ADL_DIR)가 없습니다 — ai_dev_setup 을 먼저 실행하세요" >&2; exit 1; }
+# pi 위치 자동 탐색 (비로그인 셸/PATH 미등록 환경 대비)
+for d in "\$HOME/.pi/agent/bin" "\$HOME/.local/bin" "\$HOME"/.local/share/pi-node/node-v*/bin "\$HOME/.local/share/pi-node/current/bin"; do
+    [ -x "\$d/pi" ] || continue
+    PATH="\$d:\$PATH"
+    break
+done
+command -v pi >/dev/null 2>&1 || { echo "pi 를 찾을 수 없습니다 — ai_dev_setup 설치 스크립트를 재실행하세요" >&2; exit 1; }
+exec pi
+DEVLOOP_EOF
+        chmod +x "$DEVLOOP_BIN"
+        ok "devloop 명령 생성: $DEVLOOP_BIN (어디서든 'devloop' 로 pi 시작)"
+    else
+        warn "devloop 생성 위치를 찾지 못했습니다 (/usr/local/bin 쓰기 불가?)"
+    fi
+
     echo "    ※ API 키/인증(auth)은 개인별 설정입니다. pi 를 실행해 본인 키를 등록하세요."
     echo "    ※ auth.json 은 이 설치 스크립트가 절대 만지지 않습니다."
 fi
@@ -510,7 +553,8 @@ echo "  auto_dev_loop   : $ADL_DIR"
 echo "  pi 전역 규칙    : $PI_AGENT_DIR/AGENTS.md"
 echo
 echo " 다음 단계:"
-echo "  1) pi 를 실행해 API 키/인증을 설정하세요 (개인별 필수)."
+echo "  1) pi 실행: 어디서든 'devloop' 한 줄 (auto_dev_loop 폴더에서 pi 바로 시작)."
+echo "     API 키/인증은 개인별 필수 — pi 안에서 등록하세요."
 echo "  2) 개발 서버 기동 (auto_dev_loop README 참조):"
 echo "       cd $ADL_DIR"
 echo "       setsid nohup bash start_server.sh > /tmp/php-server.log 2>&1 < /dev/null &"
@@ -526,3 +570,17 @@ echo "  3) 문서: $ADL_DIR/README.md · CHROME.md · AGENTS.md (개발 루프)"
 echo "     ※ 브라우저(browser-test)는 이 아키텍처($ARCH)에서 미지원이라 설치되지 않았습니다."
 fi
 echo "============================================================"
+
+# ---------------- 설치 직후 pi 자동 시작 ----------------
+# 터미널에서 실행한 경우 auto_dev_loop 폴더로 이동해 pi 를 바로 띄운다. 키 입력은 /dev/tty 로 받는다
+# (curl | bash 로 실행해도 stdin 이 파이프여도 동작). 끄려면 PI_AUTOSTART=0.
+if [ "${PI_AUTOSTART:-1}" = "1" ] && command -v pi >/dev/null 2>&1; then
+    if [ -t 1 ] && ( : <>/dev/tty ) 2>/dev/null && [ -d "$ADL_DIR" ]; then
+        echo
+        echo " auto_dev_loop 폴더에서 pi 를 시작합니다... (끄려면 PI_AUTOSTART=0 으로 재실행)"
+        sleep 1
+        cd "$ADL_DIR" && exec pi </dev/tty >/dev/tty 2>&1
+    fi
+fi
+echo
+echo " pi 시작: 'devloop' 입력 (auto_dev_loop 폴더에서 pi 실행)"

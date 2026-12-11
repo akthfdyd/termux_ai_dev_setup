@@ -17,6 +17,10 @@ curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/i
 Y 를 눌러 pi 가 실행되어 다음 설치가 멈추는 일이 없다). Node.js 는 시스템 설치 없이 `~/.local/share/pi-node`
 아래에 단독으로 깔린다.
 
+설치가 끝나면 **auto_dev_loop 폴더에서 pi 가 바로 실행**된다 (터미널에서 실행한 경우).
+이후에도 어디서든 **`devloop`** 한 줄로 auto_dev_loop 폴더에서 pi 를 시작할 수 있다.
+자동 실행을 끄려면 `PI_AUTOSTART=0`.
+
 ## 설치되는 것 / 만들어지는 것
 
 | 대상 | 위치 | 비고 |
@@ -27,6 +31,8 @@ Y 를 눌러 pi 가 실행되어 다음 설치가 멈추는 일이 없다). Node
 | auto_dev_loop | `/root/workspace/auto_dev_loop/` | [github.com/akthfdyd/auto_dev_loop](https://github.com/akthfdyd/auto_dev_loop) 클론 (feature/termux) |
 | pi 전역 규칙 | `~/.pi/agent/AGENTS.md` | 환경변수/설치/헤드리스 브라우저 규칙. 기존 파일 있으면 백업 후 교체 |
 | pi 기본 설정 | `~/.pi/agent/settings.json` | 없을 때만 생성 (기존 설정 존중) |
+| pi PATH 등록 | `~/.bashrc` | 마커 블록(`# [ai_dev_setup pi PATH]`) — 새 셸부터 `pi` 명령 사용 가능, 중복 등록 안 됨 |
+| devloop 명령 | `/usr/local/bin/devloop` | 어디서든 `devloop` 한 줄 → auto_dev_loop 폴더에서 pi 실행. pi 위치를 스스로 탐색 |
 
 ### browser-test 구성 방식 (시스템 미수정)
 
@@ -51,7 +57,7 @@ Y 를 눌러 pi 가 실행되어 다음 설치가 멈추는 일이 없다). Node
 
 ## 받은 사람이 따로 해야 할 것
 
-- **pi 인증**: `pi` 를 실행해 본인 API 키를 등록 (auth 는 개인별 — 설치 스크립트가 절대 만지지 않음)
+- **pi 인증**: 어디서든 `devloop` 로 pi 를 실행해 본인 API 키를 등록 (auth 는 개인별 — 설치 스크립트가 절대 만지지 않음)
 - settings.json 의 기본 모델(`z-ai/glm-5.3-flash`, provider nvidia)은 취향대로 수정
 
 ## 배포자(나) 절차
@@ -76,6 +82,7 @@ SKIP_APT=1 SKIP_PI=1 SKIP_BROWSER=1 SKIP_ADL=1 SKIP_PICONF=1 SKIP_VERIFY=1 bash 
 ADL_BRANCH=main bash install.sh                 # auto_dev_loop 브랜치 변경
 FORCE_BROWSER=1 bash install.sh                 # 미지원 아키텍처에서도 브라우저 설치 강제 시도
 PI_NODE_VERSION=22.23.0 bash install.sh         # 단독 설치할 Node.js 버전 지정
+PI_AUTOSTART=0 bash install.sh                  # 설치 후 pi 자동 실행 끄기
 ```
 
 ## 문제 해결
@@ -85,7 +92,8 @@ PI_NODE_VERSION=22.23.0 bash install.sh         # 단독 설치할 Node.js 버�
 - **pi 설치 실패 / 설치 후에도 pi 를 못 찾음** → 설치 로그 `/tmp/ai_dev_setup_pi_install.log` 확인.
   pi 를 직접 설치한 뒤 이 스크립트를 다시 실행하면 설치 위치(`~/.pi/agent/bin`, `~/.local/bin`,
   `~/.local/share/pi-node/*/bin`)를 자동 감지해 재설치를 건너뛴다
-- **pi 를 못 찾음 (일상 사용)** → 셸을 다시 열거나 `~/.local/share/pi-node/current/bin` 을 PATH 에 추가
+- **pi 를 못 찾음 (일상 사용)** → 설치 스크립트가 `~/.bashrc` 에 pi PATH 를 등록하므로 새 셸에서 다시 시도.
+  어디서든 `devloop` 명령도 사용 가능 (pi 위치를 스스로 탐색)
 - **아키텍처** → aarch64(검증 환경, 레포의 arm64 .deb 사용), x86_64(자동 대응 — sysroot 를 설치 시점 apt 로 구성),
   그 외(armv7, riscv64 등)는 playwright 가 리눅스 Chromium 빌드를 제공하지 않아 **브라우저만 자동 건너뛰고**
   pi · auto_dev_loop 등 나머지는 그대로 설치된다 (굳이 시도하려면 `FORCE_BROWSER=1` 로 재실행)
