@@ -13,6 +13,10 @@ curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/i
 
 끝. **재실행 = 업데이트**(멱등) — 이미 설치된 것은 건너뛰고, git 저장소는 `git pull` 로 갱신된다.
 
+설치 중 **어떤 질문도 묻지 않고** 끝까지 진행된다 (pi 설치기의 "Start pi now?" 등 프롬프트 전부 자동 처리 —
+Y 를 눌러 pi 가 실행되어 다음 설치가 멈추는 일이 없다). Node.js 는 시스템 설치 없이 `~/.local/share/pi-node`
+아래에 단독으로 깔린다.
+
 ## 설치되는 것 / 만들어지는 것
 
 | 대상 | 위치 | 비고 |
@@ -71,13 +75,17 @@ SKIP_APT=1 SKIP_PI=1 SKIP_BROWSER=1 SKIP_ADL=1 SKIP_PICONF=1 SKIP_VERIFY=1 bash 
                                                 # 단계별 건너뛰기 (재실행/부분 재설치)
 ADL_BRANCH=main bash install.sh                 # auto_dev_loop 브랜치 변경
 FORCE_BROWSER=1 bash install.sh                 # 미지원 아키텍처에서도 브라우저 설치 강제 시도
+PI_NODE_VERSION=22.23.0 bash install.sh         # 단독 설치할 Node.js 버전 지정
 ```
 
 ## 문제 해결
 
 - **"클론 실패"** → 세 레포가 모두 공개(public)인지, 브랜치 이름(`feature/termux`)이 맞는지 확인
 - **Chromium 실행 시 라이브러리 not found** → `browser-test/README.md` §4.3 (부족한 패키지 .deb 를 `debs/` 에 추가 후 재실행)
-- **pi 를 못 찾음** → 셸을 다시 열거나 `~/.local/share/pi-node/node-v*/bin` 을 PATH 에 추가
+- **pi 설치 실패 / 설치 후에도 pi 를 못 찾음** → 설치 로그 `/tmp/ai_dev_setup_pi_install.log` 확인.
+  pi 를 직접 설치한 뒤 이 스크립트를 다시 실행하면 설치 위치(`~/.pi/agent/bin`, `~/.local/bin`,
+  `~/.local/share/pi-node/*/bin`)를 자동 감지해 재설치를 건너뛴다
+- **pi 를 못 찾음 (일상 사용)** → 셸을 다시 열거나 `~/.local/share/pi-node/current/bin` 을 PATH 에 추가
 - **아키텍처** → aarch64(검증 환경, 레포의 arm64 .deb 사용), x86_64(자동 대응 — sysroot 를 설치 시점 apt 로 구성),
   그 외(armv7, riscv64 등)는 playwright 가 리눅스 Chromium 빌드를 제공하지 않아 **브라우저만 자동 건너뛰고**
   pi · auto_dev_loop 등 나머지는 그대로 설치된다 (굳이 시도하려면 `FORCE_BROWSER=1` 로 재실행)

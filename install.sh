@@ -9,7 +9,9 @@
 #
 # 설치/구성되는 것:
 #   1. apt 패키지        : git, curl, ca-certificates, php-cli (시스템 설치, apt 최신 버전)
-#   2. pi 코딩 에이전트  : pi.dev 공식 설치 스크립트 (Node.js 22+ 포함, ~/.local/share/pi-node)
+#   2. pi 코딩 에이전트  : pi.dev 공식 설치 스크립트 — 완전 무인 실행 (질문/"Start pi now?" 프롬프트 없음).
+#                          Node.js 22+ 는 시스템 설치 없이 ~/.local/share/pi-node 아래 단독으로 먼저
+#                          확보한 뒤 설치기에 넘긴다. 이미 pi 가 있으면 설치 위치를 직접 찾아 건너뜀.
 #   3. browser-test      : github.com/akthfdyd/browser-test 클론 후 자동화 환경 구성
 #                          - playwright-core (npm)
 #                          - Chromium headless shell (~/.cache/ms-playwright)
@@ -32,6 +34,7 @@
 #   ADL_BRANCH=feature/termux
 #   SKIP_APT=1 SKIP_PI=1 SKIP_BROWSER=1 SKIP_ADL=1 SKIP_PICONF=1 SKIP_VERIFY=1
 #                                                    해당 단계 건너뛰기
+#   PI_NODE_VERSION=22.23.0                                        단독 설치할 Node.js 버전
 #
 # 용량: 약 350MB 내외 (apt 패키지 + Chromium shell + Node.js + 레포 클론)
 # 네트워크: ports.ubuntu.com, pi.dev, npm registry, playwright CDN, github.com
@@ -78,12 +81,67 @@ die()   { echo "    오류: $1" >&2; exit 1; }
 ensure_pi_node_path() {
     local d
     d="$(ls -d "$HOME"/.local/share/pi-node/node-v*/bin 2>/dev/null | sort -V | tail -1)"
+    if [ -z "$d" ] && [ -d "$HOME/.local/share/pi-node/current/bin" ]; then
+        d="$HOME/.local/share/pi-node/current/bin"
+    fi
     if [ -n "$d" ]; then
         case ":$PATH:" in
             *":$d:"*) ;;
             *) export PATH="$d:$PATH" ;;
         esac
     fi
+}
+
+# pi 실행파일 탐색: PATH 외에 pi.dev 설치기가 쓰는 알려진 위치를 직접 확인.
+# (설치기는 PATH 추가를 .bashrc 에만 하므로, 비로그인 셸인 이 스크립트는 셸 재시작 없이는 pi 를 못 본다)
+find_pi_bin() {
+    command -v pi >/dev/null 2>&1 && return 0
+    local d
+    for d in "$HOME/.pi/agent/bin" "$HOME/.local/bin" \
+             "$HOME/.local/share/pi-node/current/bin" "$HOME"/.local/share/pi-node/node-v*/bin; do
+        [ -x "$d/pi" ] || continue
+        case ":$PATH:" in
+            *":$d:"*) ;;
+            *) export PATH="$d:$PATH" ;;
+        esac
+        command -v pi >/dev/null 2>&1 && return 0
+    done
+    return 1
+}
+
+# Node.js 22+ 단독 설치 (pi 설치 전제조건). 시스템 설치 없이 ~/.local/share/pi-node 아래에만 풀어 씀 —
+# pi.dev 설치기의 standalone 방식과 동일 구조. 기존 node 가 22 미만이면 PATH 우선순위로 대체.
+ensure_standalone_node() {
+    if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
+        cur="$(node -v 2>/dev/null | sed 's/^v//')"
+        if [ -n "$cur" ] && [ "${cur%%.*}" -ge 22 ] 2>/dev/null; then
+            return 0
+        fi
+        warn "node $(node -v 2>/dev/null || echo '?') 은(는) 22 미만 — Node.js 22 단독 설치를 추가합니다 (시스템 미수정)"
+    fi
+    local na
+    case "$(uname -m)" in
+        x86_64)        na=x64 ;;
+        aarch64|arm64) na=arm64 ;;
+        armv7l|armv8l) na=armv7l ;;
+        *) die "Node.js 자동 설치 미지원 아키텍처: $(uname -m) (수동 설치 후 재실행)" ;;
+    esac
+    local ver="${PI_NODE_VERSION:-22.23.0}"
+    local ndir="$HOME/.local/share/pi-node/node-v${ver}-linux-${na}"
+    if [ ! -x "$ndir/bin/node" ]; then
+        echo "    Node.js v${ver} (${na}) 단독 설치 중 (~40MB, pi-node 아래에만 설치)..."
+        mkdir -p "$ndir"
+        curl -fsSL "https://nodejs.org/dist/v${ver}/node-v${ver}-linux-${na}.tar.gz" \
+            | tar -xzf - -C "$ndir" --strip-components=1 \
+            || die "Node.js 다운로드 실패 (nodejs.org 에서 v${ver} linux-${na} 확인)"
+    fi
+    if [ -e "$HOME/.local/share/pi-node/current" ] && [ ! -L "$HOME/.local/share/pi-node/current" ]; then
+        warn "$HOME/.local/share/pi-node/current 가 심볼릭 링크가 아니라 건드리지 않음"
+    else
+        ln -sfn "$ndir" "$HOME/.local/share/pi-node/current"
+    fi
+    ensure_pi_node_path
+    command -v node >/dev/null 2>&1 || die "Node.js 설치 후에도 node 를 찾지 못했습니다"
 }
 
 # git 저장소 확보 공통 함수: 없으면 클론, 있으면 pull(멱등 업데이트)
@@ -170,21 +228,43 @@ fi
 ensure_pi_node_path
 if [ "${SKIP_PI:-0}" = "1" ]; then
     step 2 "pi 코딩 에이전트 — 건너뜀 (SKIP_PI=1)"
-elif command -v pi >/dev/null 2>&1; then
+elif find_pi_bin; then
     step 2 "pi 코딩 에이전트 — 이미 설치됨"
     ok "pi $(pi --version 2>/dev/null || echo '?') ($(command -v pi))"
 else
-    step 2 "pi 코딩 에이전트 설치 (pi.dev 공식 설치 스크립트 — Node.js 22+ 포함)"
+    step 2 "pi 코딩 에이전트 설치 (pi.dev 공식 설치 스크립트 — 완전 무인)"
     command -v curl >/dev/null 2>&1 || die "curl 이 없습니다. STEP 1 이 정상 실행됐는지 확인하세요."
-    curl -fsSL https://pi.dev/install.sh | sh || die "pi 설치 실패"
+
+    # 완전 무인 설치:
+    #  ① Node 22+ 를 미리 확보해 설치기의 node 설치 프롬프트를 없애고
+    #  ② stdout 을 파이프로 돌려 TTY 프롬프트("Start pi now?" — Y 면 pi 실행으로 멈춤)를 차단하고
+    #  ③ setsid 로 제어 터미널을 떼어 /dev/tty 프롬프트(PATH 추가 질문)도 자동 건너뛰게 한다
+    ensure_standalone_node
+    PI_LOG=/tmp/ai_dev_setup_pi_install.log
+    echo "    설치 로그: $PI_LOG"
+    SETSID=""
+    command -v setsid >/dev/null 2>&1 && SETSID="setsid"
+    set -o pipefail
+    curl -fsSL https://pi.dev/install.sh | $SETSID sh 2>&1 | tee "$PI_LOG" \
+        || warn "pi.dev 설치 스크립트가 실패로 끝났습니다 (로그: $PI_LOG)"
+    set +o pipefail
+
     ensure_pi_node_path
-    command -v pi >/dev/null 2>&1 || die "pi 설치 후에도 명령을 찾지 못했습니다. 셸을 다시 열고 재실행해 보세요."
-    ok "pi $(pi --version 2>/dev/null || echo '?')"
+    if ! find_pi_bin; then
+        warn "설치 후에도 pi 실행 파일을 찾지 못했습니다 (로그: $PI_LOG)"
+        die "pi 설치 실패 — 아키텍처($ARCH) 미지원일 수 있습니다. pi 를 직접 설치한 뒤 재실행하면 자동 감지해 건너뜁니다."
+    fi
+    ok "pi $(pi --version 2>/dev/null || echo '?') ($(command -v pi))"
 fi
 ensure_pi_node_path
-command -v node >/dev/null 2>&1 || die "node 를 찾지 못했습니다 (pi 설치 확인 필요)"
-command -v npm  >/dev/null 2>&1 || die "npm 을 찾지 못했습니다 (pi 설치 확인 필요)"
-ok "node $(node --version) / npm $(npm --version)"
+if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
+    ok "node $(node --version) / npm $(npm --version)"
+elif [ "$BROWSER_ARCH_OK" = "1" ]; then
+    command -v node >/dev/null 2>&1 || die "node 를 찾지 못했습니다 (pi 설치 확인 필요)"
+    command -v npm  >/dev/null 2>&1 || die "npm 을 찾지 못했습니다 (pi 설치 확인 필요)"
+else
+    warn "node/npm 를 찾지 못했습니다 — 브라우저 단계는 이미 건너뛰어지므로 계속 진행합니다."
+fi
 
 # ---------------- STEP 3: browser-test (헤드리스 브라우저 환경) ----------------
 BT_READY=0   # 브라우저 설치 완료 여부 (STEP 5/6, 완료 안내에서 참조)
