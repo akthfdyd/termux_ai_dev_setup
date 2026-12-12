@@ -481,7 +481,7 @@ EOF
         cat > "$DEVLOOP_BIN" <<DEVLOOP_EOF
 #!/usr/bin/env bash
 # devloop — auto_dev_loop 폴더에서 pi 코딩 에이전트 실행 (ai_dev_setup 설치 스크립트가 생성)
-# 사용법: devloop
+# 사용법: devloop [pi 옵션/인수...]  (인수는 pi 에 그대로 전달 — 예: devloop --version)
 set -u
 ADL_DIR="$ADL_DIR"
 cd "\$ADL_DIR" 2>/dev/null || { echo "auto_dev_loop 폴더(\$ADL_DIR)가 없습니다 — ai_dev_setup 을 먼저 실행하세요" >&2; exit 1; }
