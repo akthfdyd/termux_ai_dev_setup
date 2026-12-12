@@ -492,7 +492,7 @@ for d in "\$HOME/.pi/agent/bin" "\$HOME/.local/bin" "\$HOME"/.local/share/pi-nod
     break
 done
 command -v pi >/dev/null 2>&1 || { echo "pi 를 찾을 수 없습니다 — ai_dev_setup 설치 스크립트를 재실행하세요" >&2; exit 1; }
-exec pi
+exec pi "$@"
 DEVLOOP_EOF
         chmod +x "$DEVLOOP_BIN"
         ok "devloop 명령 생성: $DEVLOOP_BIN (어디서든 'devloop' 로 pi 시작)"
