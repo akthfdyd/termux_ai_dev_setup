@@ -1,7 +1,7 @@
-# ai_dev_setup — [auto_dev_loop](https://github.com/akthfdyd/auto_dev_loop) 공유 개발환경 원샷 설치 스크립트
+# [auto_dev_loop](https://github.com/akthfdyd/auto_dev_loop) 기반 안드로이드 AI 개발환경
 
-내가 쓰는 [auto_dev_loop](https://github.com/akthfdyd/auto_dev_loop) 개발/사용 환경(pi 코딩 에이전트 + 헤드리스 브라우저 + auto_dev_loop)을
-**다른 사람의 Android Termux + Ubuntu(proot) 환경에 한 줄로** 구축해 주는 설치 스크립트.
+안드로이드 폰만으로 AI 에이전트에게 **"테트리스를 만들어 줘"** 하고 맡기면, 기획부터 구현·테스트·보고까지 알아서 해 주는 개발 환경이다.
+Termux 에 **명령어 한 줄**만 붙여 넣으면 필요한 것(pi 코딩 에이전트 + 헤드리스 브라우저 + [auto_dev_loop](https://github.com/akthfdyd/auto_dev_loop))이 모두 설치된다.
 
 ## 설치
 
