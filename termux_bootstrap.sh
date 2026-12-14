@@ -11,9 +11,11 @@
 #   1. 저장소 갱신(update/upgrade) + proot-distro 설치 + Ubuntu 설치 (질문 없이 자동 진행)
 #   2. ~/.bashrc 에 'ubuntu' alias + Termux 시작 3초 뒤 Ubuntu 자동 진입(Ctrl+C 로 취소) 등록
 #      (마커 블록이 이미 있으면 건너뜀)
-#   3. 완료되면 Ubuntu 로 바로 진입
+#   3. Ubuntu 안에서 install.sh(개발환경 설치)를 자동 실행
+#   4. 완료되면 Ubuntu 로 진입
 #
 # 환경변수:
+#   SKIP_INSTALL=1 Ubuntu 안 install.sh 자동 실행을 건너뜀
 #   SKIP_ENTER=1   설치 끝난 뒤 Ubuntu 로 진입하지 않음
 #   DISTRO=ubuntu  설치/진입할 proot-distro 이름
 set -u
@@ -21,6 +23,7 @@ set -u
 DISTRO="${DISTRO:-ubuntu}"
 BASHRC="$HOME/.bashrc"
 MARKER="# [termux_bootstrap ubuntu autoenter]"
+INSTALL_URL="https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/install.sh"
 
 log()  { printf '\033[1;36m[bootstrap]\033[0m %s\n' "$*"; }
 fail() { printf '\033[1;31m[bootstrap] 오류:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -29,7 +32,7 @@ fail() { printf '\033[1;31m[bootstrap] 오류:\033[0m %s\n' "$*" >&2; exit 1; }
 command -v pkg >/dev/null 2>&1 || fail "Termux 셸에서 실행해야 한다 (pkg 명령 없음). 이미 Ubuntu 안이라면 이 스크립트는 필요 없다."
 
 # --- 1. 저장소 갱신 + proot-distro + Ubuntu 설치 ---------------------------
-log "1/3 패키지 저장소 갱신 중... (설정 파일 질문은 기존 설정 유지로 자동 처리)"
+log "1/4 패키지 저장소 갱신 중... (설정 파일 질문은 기존 설정 유지로 자동 처리)"
 export DEBIAN_FRONTEND=noninteractive
 APT_OPTS=(-y -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef)
 apt-get update "${APT_OPTS[@]}" || fail "저장소 갱신 실패 (네트워크 확인, 필요하면 termux-change-repo 로 미러 변경)"
@@ -46,9 +49,9 @@ fi
 
 # --- 2. .bashrc: alias + 3초 뒤 자동 진입 ----------------------------------
 if grep -qF "$MARKER" "$BASHRC" 2>/dev/null; then
-  log "2/3 .bashrc 에 이미 등록되어 있다 — 건너뜀"
+  log "2/4 .bashrc 에 이미 등록되어 있다 — 건너뜀"
 else
-  log "2/3 .bashrc 에 alias + 자동 진입 등록"
+  log "2/4 .bashrc 에 alias + 자동 진입 등록"
   cat >> "$BASHRC" <<EOF
 
 $MARKER
@@ -71,15 +74,26 @@ __ubuntu_autoenter
 EOF
 fi
 
-# --- 3. 진입 ---------------------------------------------------------------
+# --- 3. Ubuntu 안에서 install.sh 실행 --------------------------------------
+# curl | bash 로 실행되면 stdin 이 파이프이므로 터미널을 명시해 준다
+TTY_IN=/dev/stdin; [ -r /dev/tty ] && TTY_IN=/dev/tty
+
+if [ "${SKIP_INSTALL:-0}" = "1" ]; then
+  log "3/4 install.sh 자동 실행 건너뜀 (SKIP_INSTALL=1)"
+else
+  log "3/4 Ubuntu 안에서 개발환경 설치(install.sh) 실행"
+  proot-distro login "$DISTRO" -- bash -c "
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -y && apt-get install -y curl ca-certificates
+    curl -fsSL '$INSTALL_URL' | bash
+  " <"$TTY_IN" || log "⚠️ install.sh 가 실패했다. Ubuntu 안에서 다시 실행: curl -fsSL $INSTALL_URL | bash"
+fi
+
+# --- 4. 진입 ---------------------------------------------------------------
 if [ "${SKIP_ENTER:-0}" = "1" ]; then
-  log "3/3 완료. 'ubuntu' 로 진입하세요."
+  log "4/4 완료. 'ubuntu' 로 진입하세요."
   exit 0
 fi
-log "3/3 완료. $DISTRO 로 진입합니다. (다음엔 'ubuntu' 한마디, 또는 Termux 시작 시 자동 진입)"
-# curl | bash 로 실행되면 stdin 이 파이프이므로 터미널을 명시해 준다
-if [ -r /dev/tty ]; then
-  exec proot-distro login "$DISTRO" </dev/tty
-else
-  exec proot-distro login "$DISTRO"
-fi
+log "4/4 완료. $DISTRO 로 진입합니다. (다음엔 'ubuntu' 한마디, 또는 Termux 시작 시 자동 진입)"
+exec proot-distro login "$DISTRO" <"$TTY_IN"

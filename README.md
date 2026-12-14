@@ -3,33 +3,18 @@
 내가 쓰는 auto_dev_loop 개발/사용 환경(pi 코딩 에이전트 + 헤드리스 브라우저 + auto_dev_loop)을
 **다른 사람의 Android Termux + Ubuntu(proot) 환경에 한 줄로** 구축해 주는 설치 스크립트.
 
-## 사전 준비: Termux + Ubuntu(proot) (최초 1회)
+## 설치
 
-> **왜 Ubuntu(proot) 가 필요한가?** 헤드리스 브라우저(Chromium)가 glibc 기반 리눅스 바이너리라, bionic 기반인 Termux 에서는 직접 실행되지 않기 때문이다.
-
-이미 Ubuntu(proot) 안에 들어갈 수 있다면 건너뛰고 아래 "받은 사람이 할 일" 로 간다.
-
-**1. Termux 설치** — [F-Droid](https://f-droid.org/packages/com.termux/) 또는 [GitHub Releases](https://github.com/termux/termux-app/releases).
-⚠️ Google Play 버전은 업데이트가 중단되어 패키지 설치가 실패하니 쓰지 않는다. 저장공간 **2GB 이상**, 충전 중 Wi-Fi 권장.
-
-**2. Termux 셸에서 부트스트랩 실행** (Ubuntu 안이 아니라 **Termux** 에서):
+[Termux](https://f-droid.org/packages/com.termux/)(F-Droid 또는 GitHub 버전, Play 스토어 버전 X)를 설치하고 **Termux 에서** 실행:
 
 ```bash
-pkg install -y curl
-curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/termux_bootstrap.sh | bash
+pkg install -y curl && curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/termux_bootstrap.sh | bash
 ```
 
-완료되면 Ubuntu 로 바로 진입한다. 이후 `ubuntu` 한마디로 진입하고, Termux 를 열면 3초 뒤 자동 진입한다(`Ctrl+C` 로 취소).
+proot Ubuntu 설치부터 개발환경 구성까지 전부 자동이다. ⏳ **굉장히 오래 걸리니**(Ubuntu 설치만 수십 분) 충전 중 Wi-Fi 에서 끝까지 기다릴 것 (저장공간 2GB 이상, 중단했다면 재실행).
+이후 `ubuntu` 로 진입하고, Termux 를 열면 3초 뒤 자동 진입한다(`Ctrl+C` 로 취소).
 
-**주의 / 팁**
-
-- ⏳ **Ubuntu 설치는 굉장히 오래 걸린다(수십 분).** 출력이 멈춘 듯 보여도 끝날 때까지 기다리고, Termux 를 닫거나 `Ctrl+C` 로 중단하지 말 것
-  (중단했다면 `proot-distro remove ubuntu` 후 재실행).
-- 충전 중 Wi-Fi 에서 진행하고, 가능하면 Termux 알림창의 `Acquire wakelock` 을 켜 둔다. 배터리 설정에서 Termux 를 "제한 없음"으로 지정해 두면 백그라운드 종료를 줄일 수 있다.
-
-## 받은 사람이 할 일 (전부 이것)
-
-위 사전 준비를 마치고 Termux 에서 Ubuntu(proot) 로 진입한 뒤:
+### 수동 설치 (이미 Ubuntu(proot) 안이라면)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/install.sh | bash
