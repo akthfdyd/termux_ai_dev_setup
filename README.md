@@ -5,6 +5,8 @@
 
 ## 사전 준비: Termux + Ubuntu(proot) 설치 (최초 1회)
 
+> **왜 Ubuntu(proot) 가 필요한가?** 헤드리스 브라우저(Chromium)가 glibc 기반 리눅스 바이너리라, bionic 기반인 Termux 에서는 직접 실행되지 않기 때문이다.
+
 이미 Termux 안에서 Ubuntu(proot) 로 진입할 수 있다면 이 단계는 건너뛰고 아래 "받은 사람이 할 일" 로 간다.
 
 **1. Termux 설치**
