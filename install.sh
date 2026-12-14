@@ -504,6 +504,21 @@ DEVLOOP_EOF
     echo "    ※ auth.json 은 이 설치 스크립트가 절대 만지지 않습니다."
 fi
 
+# ---------------- STEP 5a: UTF-8 로케일 ----------------
+# proot 로그인 셸은 LANG 이 비어 ASCII 로케일이 되어, 한글 명령줄 편집/파일 이름 표시가 어긋난다.
+# ko_KR 패키지(locales)는 불필요 — 우분투 기본 C.UTF-8 로 충분. 이미 UTF-8 이면 건드리지 않는다.
+step "5a" "UTF-8 로케일 설정 (한글 명령줄 편집/파일 이름 표시)"
+if grep -qF "[ai_dev_setup locale]" "$HOME/.bashrc" 2>/dev/null; then
+    ok "로케일 설정 이미 있음 (~/.bashrc)"
+else
+    cat >> "$HOME/.bashrc" <<'LOCALE_EOF'
+
+# [ai_dev_setup locale]
+case "${LANG:-}" in *UTF-8*|*utf8*|*UTF8*) ;; *) export LANG=C.UTF-8 ;; esac
+LOCALE_EOF
+    ok "로케일 설정 완료 (~/.bashrc — 새 셸부터 LANG=C.UTF-8)"
+fi
+
 # ---------------- STEP 5b: 개발 서버/헤드리스 크롬 자동 시작 ----------------
 # devloop-services: PHP 서버(8000) + 헤드리스 크롬(9222) 을 "꺼져 있을 때만" 백그라운드 기동 (멱등).
 # ~/.bashrc 마커 블록이 셸 진입 시마다 호출 → Termux/proot 가 정리돼도 셸을 열면 복구된다.
