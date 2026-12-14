@@ -14,7 +14,19 @@ curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/t
 proot Ubuntu 설치부터 개발환경 구성까지 전부 자동이다. ⏳ **굉장히 오래 걸리니**(Ubuntu 설치만 수십 분) 충전 중 Wi-Fi 에서 끝까지 기다릴 것 (저장공간 2GB 이상, 중단했다면 재실행).
 이후 `ubuntu` 로 진입하고, Termux 를 열면 3초 뒤 자동 진입한다(`Ctrl+C` 로 취소).
 
-### 기존 termux ubuntu 사용자들을 위한 ubuntu 내부 전용 설치법
+## 설치 후 할 일
+
+설치가 끝나면 pi 가 열린다(나중에는 어디서든 `devloop`). **API 키를 등록해야 쓸 수 있다.**
+
+1. pi 에서 **`/login`** 명령으로 API KEY 를 입력한다 (인증은 개인별 — 설치 스크립트는 건드리지 않음).
+2. 키는 **NVIDIA**([build.nvidia.com](https://build.nvidia.com))에 가입해 API key 를 발급받으면 **무료로** 쓸 수 있다.
+3. 추천 모델 (provider: nvidia)
+   - **GLM 5.3 flash** (`z-ai/glm-5.3-flash`) — 더 좋음, 기본값
+   - **Nemotron 3 Ultra** (`nvidia/nemotron-3-ultra-550b-a55b`) — GLM 이 안 될 때 대체용
+   - 전체 목록은 `pi --list-models nvidia` 로 조회
+   - 기본 모델은 `~/.pi/agent/settings.json` 에서 바꿀 수 있다.
+
+## 기존 termux ubuntu 사용자들을 위한 ubuntu 내부 전용 설치법
 
 > ⚠️ **위의 부트스트랩 스크립트를 실행한 사람은 이 단락이 필요 없다** — 이미 자동으로 실행되었다. 읽지 말고 넘어갈 것.
 > 이미 Termux 에 Ubuntu(proot)를 쓰고 있는 사람이 **Ubuntu 안에서** 개발환경만 설치/업데이트할 때 쓴다.
@@ -32,18 +44,6 @@ Y 를 눌러 pi 가 실행되어 다음 설치가 멈추는 일이 없다). Node
 설치가 끝나면 **auto_dev_loop 폴더에서 pi 가 바로 실행**된다 (터미널에서 실행한 경우).
 이후에도 어디서든 **`devloop`** 한 줄로 auto_dev_loop 폴더에서 pi 를 시작할 수 있다.
 자동 실행을 끄려면 `PI_AUTOSTART=0`.
-
-## 설치 후 할 일
-
-설치가 끝나면 pi 가 열린다(나중에는 어디서든 `devloop`). **API 키를 등록해야 쓸 수 있다.**
-
-1. pi 에서 **`/login`** 명령으로 API KEY 를 입력한다 (인증은 개인별 — 설치 스크립트는 건드리지 않음).
-2. 키는 **NVIDIA**([build.nvidia.com](https://build.nvidia.com))에 가입해 API key 를 발급받으면 **무료로** 쓸 수 있다.
-3. 추천 모델 (provider: nvidia)
-   - **GLM 5.3 flash** (`z-ai/glm-5.3-flash`) — 더 좋음, 기본값
-   - **Nemotron 3 Ultra** (`nvidia/nemotron-3-ultra-550b-a55b`) — GLM 이 안 될 때 대체용
-   - 전체 목록은 `pi --list-models nvidia` 로 조회
-   - 기본 모델은 `~/.pi/agent/settings.json` 에서 바꿀 수 있다.
 
 ## 설치되는 것 / 만들어지는 것
 
