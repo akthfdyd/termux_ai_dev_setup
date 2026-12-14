@@ -57,6 +57,7 @@ Y 를 눌러 pi 가 실행되어 다음 설치가 멈추는 일이 없다). Node
 | pi 기본 설정 | `~/.pi/agent/settings.json` | 없을 때만 생성 (기존 설정 존중) |
 | pi PATH 등록 | `~/.bashrc` | 마커 블록(`# [ai_dev_setup pi PATH]`) — 새 셸부터 `pi` 명령 사용 가능, 중복 등록 안 됨 |
 | devloop 명령 | `/usr/local/bin/devloop` | 어디서든 `devloop` 한 줄 → auto_dev_loop 폴더에서 pi 실행. pi 위치를 스스로 탐색 |
+| 서비스 자동 시작 | `/usr/local/bin/devloop-services` + `~/.bashrc` | PHP 서버(8000)와 헤드리스 크롬(9222)을 설치 직후 기동하고, 셸 진입 시마다 꺼져 있으면 복구. 마커 블록(`# [ai_dev_setup services autostart]`), 중복 등록 안 됨 |
 
 ### browser-test 구성 방식 (시스템 미수정)
 
@@ -96,7 +97,7 @@ Y 를 눌러 pi 가 실행되어 다음 설치가 멈추는 일이 없다). Node
 
 ```bash
 WORKSPACE_DIR=/root/workspace bash install.sh   # 작업 루트 변경
-SKIP_APT=1 SKIP_PI=1 SKIP_BROWSER=1 SKIP_ADL=1 SKIP_PICONF=1 SKIP_VERIFY=1 bash install.sh
+SKIP_APT=1 SKIP_PI=1 SKIP_BROWSER=1 SKIP_ADL=1 SKIP_PICONF=1 SKIP_SERVICES=1 SKIP_VERIFY=1 bash install.sh
                                                 # 단계별 건너뛰기 (재실행/부분 재설치)
 ADL_BRANCH=main bash install.sh                 # auto_dev_loop 브랜치 변경
 FORCE_BROWSER=1 bash install.sh                 # 미지원 아키텍처에서도 브라우저 설치 강제 시도

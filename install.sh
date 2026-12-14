@@ -35,8 +35,8 @@
 #   BT_REPO_URL=https://github.com/akthfdyd/termux_browser_test.git
 #   ADL_REPO_URL=https://github.com/akthfdyd/auto_dev_loop.git
 #   ADL_BRANCH=feature/termux
-#   SKIP_APT=1 SKIP_PI=1 SKIP_BROWSER=1 SKIP_ADL=1 SKIP_PICONF=1 SKIP_VERIFY=1
-#                                                    해당 단계 건너뛰기
+#   SKIP_APT=1 SKIP_PI=1 SKIP_BROWSER=1 SKIP_ADL=1 SKIP_PICONF=1 SKIP_SERVICES=1 SKIP_VERIFY=1
+#                                                    해당 단계 건너뛰기 (SKIP_SERVICES: PHP 서버/크롬 자동 시작 등록)
 #   PI_NODE_VERSION=22.23.0                                        단독 설치할 Node.js 버전
 #
 # 용량: 약 350MB 내외 (apt 패키지 + Chromium shell + Node.js + 레포 클론)
@@ -504,6 +504,76 @@ DEVLOOP_EOF
     echo "    ※ auth.json 은 이 설치 스크립트가 절대 만지지 않습니다."
 fi
 
+# ---------------- STEP 5b: 개발 서버/헤드리스 크롬 자동 시작 ----------------
+# devloop-services: PHP 서버(8000) + 헤드리스 크롬(9222) 을 "꺼져 있을 때만" 백그라운드 기동 (멱등).
+# ~/.bashrc 마커 블록이 셸 진입 시마다 호출 → Termux/proot 가 정리돼도 셸을 열면 복구된다.
+if [ "${SKIP_SERVICES:-0}" = "1" ]; then
+    step "5b" "서비스 자동 시작 — 건너뜀 (SKIP_SERVICES=1)"
+else
+    step "5b" "서비스 자동 시작 등록 (PHP 서버 8000 + 헤드리스 크롬 9222)"
+    SVC_BIN=""
+    for DD in /usr/local/bin "$HOME/.local/bin"; do
+        if [ -d "$DD" ] && [ -w "$DD" ]; then SVC_BIN="$DD/devloop-services"; break; fi
+    done
+    if [ -z "$SVC_BIN" ]; then
+        warn "devloop-services 생성 위치를 찾지 못했습니다 — 자동 시작 등록 건너뜀"
+    else
+        cat > "$SVC_BIN" <<'SVC_EOF'
+#!/usr/bin/env bash
+# devloop-services — PHP 개발 서버(8000)와 헤드리스 크롬(9222)을 꺼져 있을 때만 기동 (ai_dev_setup 이 생성)
+# 사용법: devloop-services   (이미 떠 있으면 아무것도 안 함. PHP_SERVER_PORT 로 서버 포트 변경 가능)
+set -u
+ADL_DIR="__ADL_DIR__"
+BT_DIR="__BT_DIR__"
+PORT="${PHP_SERVER_PORT:-8000}"
+up() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }   # 포트 응답 확인 (bash 내장)
+
+# 동시에 여러 셸이 열려도 한 번만 기동 (자식 프로세스는 락 fd 9 를 물려받지 않게 9>&- 처리)
+exec 9>/tmp/.devloop_services.lock
+command -v flock >/dev/null 2>&1 && { flock -n 9 || exit 0; }
+
+if [ -f "$ADL_DIR/start_server.sh" ] && ! up "$PORT"; then
+    ( cd "$ADL_DIR" && PHP_SERVER_PORT="$PORT" setsid nohup bash start_server.sh >> /tmp/php-server.log 2>&1 < /dev/null 9>&- & )
+fi
+
+if [ -x "$BT_DIR/bin/chrome-headless" ] && ! up 9222; then
+    mkdir -p /tmp/chrome-debug-profile
+    rm -f /tmp/chrome-debug-profile/Singleton* 2>/dev/null   # 강제 종료 후 남은 잠금 정리
+    ( setsid nohup "$BT_DIR/bin/chrome-headless" --remote-debugging-port=9222 \
+        --user-data-dir=/tmp/chrome-debug-profile about:blank \
+        > /tmp/chrome-debug.log 2>&1 < /dev/null 9>&- & )
+fi
+SVC_EOF
+        sed -i "s#__ADL_DIR__#$ADL_DIR#; s#__BT_DIR__#$BT_DIR#" "$SVC_BIN"
+        chmod +x "$SVC_BIN"
+        ok "devloop-services 생성: $SVC_BIN"
+
+        # .bashrc 마커 블록 (중복 등록 안 됨) — 백그라운드 + 출력 버림 (셸 시작 속도/화면 영향 없음)
+        if grep -qF "[ai_dev_setup services autostart]" "$HOME/.bashrc" 2>/dev/null; then
+            ok "자동 시작 이미 등록됨 (~/.bashrc)"
+        else
+            printf '\n# [ai_dev_setup services autostart]\n[ -x "%s" ] && ( "%s" >/dev/null 2>&1 & )\n' "$SVC_BIN" "$SVC_BIN" >> "$HOME/.bashrc"
+            ok "자동 시작 등록 완료 (~/.bashrc — 셸 진입 시 PHP 서버/헤드리스 크롬 자동 기동)"
+        fi
+
+        # 지금 바로 기동
+        "$SVC_BIN"
+        sleep 3
+        if (exec 3<>/dev/tcp/127.0.0.1/"${PHP_SERVER_PORT:-8000}") 2>/dev/null; then
+            ok "PHP 서버 기동됨 (http://localhost:${PHP_SERVER_PORT:-8000})"
+        else
+            warn "PHP 서버가 아직 응답하지 않음 — /tmp/php-server.log 확인"
+        fi
+        if [ "$BT_READY" = "1" ]; then
+            if (exec 3<>/dev/tcp/127.0.0.1/9222) 2>/dev/null; then
+                ok "헤드리스 크롬 기동됨 (localhost:9222)"
+            else
+                warn "헤드리스 크롬이 아직 응답하지 않음 — /tmp/chrome-debug.log 확인"
+            fi
+        fi
+    fi
+fi
+
 # ---------------- STEP 6: 검증 ----------------
 if [ "${SKIP_VERIFY:-0}" = "1" ]; then
     step 6 "검증 — 건너뜀 (SKIP_VERIFY=1)"
@@ -555,16 +625,10 @@ echo
 echo " 다음 단계:"
 echo "  1) pi 실행: 어디서든 'devloop' 한 줄 (auto_dev_loop 폴더에서 pi 바로 시작)."
 echo "     API 키/인증은 개인별 필수 — pi 안에서 등록하세요."
-echo "  2) 개발 서버 기동 (auto_dev_loop README 참조):"
-echo "       cd $ADL_DIR"
-echo "       setsid nohup bash start_server.sh > /tmp/php-server.log 2>&1 < /dev/null &"
+echo "  2) PHP 서버(8000)와 헤드리스 크롬(9222)은 이미 기동되어 있고, 셸을 열 때마다 자동 복구됩니다."
+echo "     수동 기동/점검: devloop-services   (로그: /tmp/php-server.log, /tmp/chrome-debug.log)"
 if [ "$BT_READY" = "1" ]; then
-echo "  3) 자동화 테스트용 헤드리스 크롬(9222) 기동 ($ADL_DIR/CHROME.md 0장 참조):"
-echo "       mkdir -p /tmp/chrome-debug-profile"
-echo "       setsid nohup $BT_DIR/bin/chrome-headless \\"
-echo "         --remote-debugging-port=9222 --user-data-dir=/tmp/chrome-debug-profile \\"
-echo "         about:blank > /tmp/chrome-debug.log 2>&1 < /dev/null &"
-echo "  4) 문서: $BT_DIR/README.md (브라우저), $ADL_DIR/README.md · CHROME.md · AGENTS.md (개발 루프)"
+echo "  3) 문서: $BT_DIR/README.md (브라우저), $ADL_DIR/README.md · CHROME.md · AGENTS.md (개발 루프)"
 else
 echo "  3) 문서: $ADL_DIR/README.md · CHROME.md · AGENTS.md (개발 루프)"
 echo "     ※ 브라우저(browser-test)는 이 아키텍처($ARCH)에서 미지원이라 설치되지 않았습니다."
