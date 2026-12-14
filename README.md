@@ -5,10 +5,14 @@ Termux 에 **명령어 한 줄**만 붙여 넣으면 필요한 것(pi 코딩 에
 
 ## 설치
 
-> 💡 **한글 입력이 필요하면** 공식 Termux 대신 한글(CJK) 입력 조합을 고친 포크 빌드를 설치한다: [termux-app-ko v0.1.0](https://github.com/akthfdyd/termux-app-ko/releases/tag/v0.1.0)
-> 대부분의 폰은 `arm64-v8a` APK, 잘 모르겠으면 `universal` APK 를 받는다. 공식 Termux 가 이미 설치되어 있으면 서명이 달라 **먼저 삭제**해야 한다. (디버그 서명 테스트 빌드라 이후 버전은 덮어 설치가 안 될 수 있다.)
+**1. Termux 설치** — **[Termux 한글 입력 수정판 (termux-app-ko)](https://github.com/akthfdyd/termux-app-ko/releases)** 의 APK 를 받아 설치한다.
+대부분의 폰은 `arm64-v8a`, 잘 모르겠으면 `universal` APK.
+공식 Termux 가 이미 깔려 있다면 서명이 달라 덮어쓰기가 안 되니 **먼저 삭제**해야 하고, 데이터도 함께 지워진다.
+(디버그 서명 테스트 빌드라 이후 버전은 덮어 설치가 안 될 수 있다.)
 
-[Termux](https://f-droid.org/packages/com.termux/)(F-Droid 또는 GitHub 버전, Play 스토어 버전 X)를 설치하고 **Termux 에서** 실행:
+<sub>영어 환경이라면 공식 Termux([F-Droid](https://f-droid.org/packages/com.termux/) / [GitHub](https://github.com/termux/termux-app/releases))도 가능. Play 스토어 버전은 쓰지 말 것.</sub>
+
+**2. Termux 에서** 아래 한 줄을 실행:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/termux_bootstrap.sh | bash
