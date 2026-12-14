@@ -3,50 +3,34 @@
 내가 쓰는 auto_dev_loop 개발/사용 환경(pi 코딩 에이전트 + 헤드리스 브라우저 + auto_dev_loop)을
 **다른 사람의 Android Termux + Ubuntu(proot) 환경에 한 줄로** 구축해 주는 설치 스크립트.
 
-## 사전 준비: Termux + Ubuntu(proot) 설치 (최초 1회)
+## 사전 준비: Termux + Ubuntu(proot) (최초 1회)
 
 > **왜 Ubuntu(proot) 가 필요한가?** 헤드리스 브라우저(Chromium)가 glibc 기반 리눅스 바이너리라, bionic 기반인 Termux 에서는 직접 실행되지 않기 때문이다.
 
-이미 Termux 안에서 Ubuntu(proot) 로 진입할 수 있다면 이 단계는 건너뛰고 아래 "받은 사람이 할 일" 로 간다.
+이미 Ubuntu(proot) 안에 들어갈 수 있다면 건너뛰고 아래 "받은 사람이 할 일" 로 간다.
 
-**1. Termux 설치**
+**1. Termux 설치** — [F-Droid](https://f-droid.org/packages/com.termux/) 또는 [GitHub Releases](https://github.com/termux/termux-app/releases).
+⚠️ Google Play 버전은 업데이트가 중단되어 패키지 설치가 실패하니 쓰지 않는다. 저장공간 **2GB 이상**, 충전 중 Wi-Fi 권장.
 
-- **F-Droid**(https://f-droid.org/packages/com.termux/) 또는 GitHub Releases(https://github.com/termux/termux-app/releases)에서 설치한다.
-- ⚠️ **Google Play 스토어 버전은 쓰지 않는다** — 오래전에 업데이트가 중단되어 패키지 설치가 실패한다.
-- 설치 후 Termux 를 열고, 저장공간 약 **2GB 이상**(설치물 350MB + Ubuntu 루트파일시스템)과 안정적인 네트워크를 확보한다.
-
-**2. Termux 에서 proot-distro 설치 후 Ubuntu 설치**
+**2. Termux 셸에서 부트스트랩 실행** (Ubuntu 안이 아니라 **Termux** 에서):
 
 ```bash
-pkg update -y && pkg upgrade -y     # 중간에 설정 파일 질문이 나오면 Enter(기본값)
-pkg install -y proot-distro
-proot-distro install ubuntu
+pkg install -y curl
+curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/termux_bootstrap.sh | bash
 ```
 
-⏳ **Ubuntu 설치(`proot-distro install ubuntu`)는 굉장히 오래 걸린다.** 루트파일시스템을 내려받아 압축을 푸는 과정이라
-네트워크와 기기 성능에 따라 **수십 분**까지 걸릴 수 있고, 출력이 한동안 멈춰 있는 것처럼 보이기도 한다.
-멈춘 게 아니니 **끝날 때까지 기다린다** — Termux 를 닫거나 화면을 끄거나 `Ctrl+C` 로 중단하지 말 것
-(중단되면 `proot-distro remove ubuntu` 후 처음부터 다시 설치). 충전 중 Wi-Fi 환경을 권장한다.
+질문 없이 자동으로 진행되며(재실행해도 안전), 다음을 해 준다:
 
-**3. Ubuntu 로 진입**
+1. 저장소 갱신(update/upgrade) → `proot-distro` 설치 → Ubuntu 설치
+   ⏳ **Ubuntu 설치는 굉장히 오래 걸린다(수십 분).** 출력이 멈춘 듯 보여도 끝날 때까지 기다리고, Termux 를 닫거나 `Ctrl+C` 로 중단하지 말 것
+   (중단했다면 `proot-distro remove ubuntu` 후 재실행).
+2. `~/.bashrc` 에 등록 (이미 있으면 건너뜀)
+   - `ubuntu` 한마디로 진입하는 alias
+   - Termux 시작 3초 뒤 Ubuntu 자동 진입 (`Ctrl+C` 로 취소)
+3. 완료되면 Ubuntu 로 바로 진입
 
-```bash
-proot-distro login ubuntu
-```
-
-프롬프트가 `root@localhost:~#` 형태로 바뀌면 Ubuntu 안에 들어온 것이다. 이후 모든 명령은 **이 Ubuntu 셸 안에서** 실행한다.
-(나갈 때는 `exit`, 다시 들어올 때는 같은 `proot-distro login ubuntu`)
-
-**4. Ubuntu 안에서 curl 준비** (새로 설치한 Ubuntu 에는 `curl` 이 없어 아래 설치 한 줄이 실행되지 않는다)
-
-```bash
-apt update && apt install -y curl
-```
-
-**권장 (선택)**
-
-- 백그라운드에서 Android 가 Termux 를 종료하지 않도록 **Termux 알림창의 `Acquire wakelock`** 을 켜 두고,
-  배터리 설정에서 Termux 를 "제한 없음"(최적화 제외)으로 지정한다.
+- 진입 없이 설치만: `SKIP_ENTER=1` 을 붙여 실행. 이후 이동은 `ubuntu`, 나올 땐 `exit`.
+- 권장: Termux 알림창의 `Acquire wakelock` 을 켜고, 배터리 설정에서 Termux 를 "제한 없음"으로 지정.
 
 ## 받은 사람이 할 일 (전부 이것)
 
