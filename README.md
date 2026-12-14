@@ -1,6 +1,6 @@
-# ai_dev_setup — auto_dev_loop 공유 개발환경 원샷 설치 스크립트
+# ai_dev_setup — [auto_dev_loop](https://github.com/akthfdyd/auto_dev_loop) 공유 개발환경 원샷 설치 스크립트
 
-내가 쓰는 auto_dev_loop 개발/사용 환경(pi 코딩 에이전트 + 헤드리스 브라우저 + auto_dev_loop)을
+내가 쓰는 [auto_dev_loop](https://github.com/akthfdyd/auto_dev_loop) 개발/사용 환경(pi 코딩 에이전트 + 헤드리스 브라우저 + auto_dev_loop)을
 **다른 사람의 Android Termux + Ubuntu(proot) 환경에 한 줄로** 구축해 주는 설치 스크립트.
 
 ## 설치
@@ -12,7 +12,6 @@ curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/t
 ```
 
 proot Ubuntu 설치부터 개발환경 구성까지 전부 자동이다. ⏳ **굉장히 오래 걸리니**(Ubuntu 설치만 수십 분) 충전 중 Wi-Fi 에서 끝까지 기다릴 것 (저장공간 2GB 이상, 중단했다면 재실행).
-이후 `ubuntu` 로 진입하고, Termux 를 열면 3초 뒤 자동 진입한다(`Ctrl+C` 로 취소).
 
 ## 설치 후 할 일
 
@@ -27,6 +26,27 @@ proot Ubuntu 설치부터 개발환경 구성까지 전부 자동이다. ⏳ **�
    - **Nemotron 3 Ultra** (`nvidia/nemotron-3-ultra-550b-a55b`) — GLM 이 안 될 때 대체용
    - 전체 목록은 `pi --list-models nvidia` 로 조회
    - 기본 모델은 `~/.pi/agent/settings.json` 에서 바꿀 수 있다.
+
+## 개발 예시
+
+1. pi 에 **"테트리스를 만들어 줘"** 라고 이야기한다.
+2. **기획 → 구현 → 테스트 → 최종 보고** 전 과정이 끝나면, 대시보드 앱에서 완료된 프로젝트를 눌러 실행해 본다.
+
+| 대시보드 앱 | 완성된 테트리스 |
+|---|---|
+| <img src="docs/images/dashboard.png" width="300" alt="대시보드 화면"> | <img src="docs/images/tetris.png" width="300" alt="테트리스 화면"> |
+
+※ 두 화면 모두 헤드리스 크롬으로 캡처한 모바일 화면이다.
+
+## Termux 재실행 시 구동 명령어
+
+Termux 를 다시 켜면 (Ubuntu 로 자동 진입한 뒤) 명령어를 입력할 수 있는 상태가 되었을 때 **`devloop`** 를 입력해 pi 를 실행한다.
+
+```bash
+devloop
+```
+
+(PHP 서버와 헤드리스 크롬은 셸에 진입할 때 자동으로 복구된다.)
 
 ## 기존 termux ubuntu 사용자들을 위한 ubuntu 내부 전용 설치법
 
