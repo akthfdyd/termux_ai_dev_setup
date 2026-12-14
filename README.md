@@ -20,7 +20,9 @@ proot Ubuntu 설치부터 개발환경 구성까지 전부 자동이다. ⏳ **�
 
 1. pi 에서 **`/login`** 명령으로 API KEY 를 입력한다 (인증은 개인별 — 설치 스크립트는 건드리지 않음).
 2. 키는 **NVIDIA**([build.nvidia.com](https://build.nvidia.com))에 가입해 API key 를 발급받으면 **무료로** 쓸 수 있다.
-3. 추천 모델 (provider: nvidia)
+3. **대시보드 앱 설치** — 모바일 브라우저(크롬 추천)로 `http://127.0.0.1:8000` 에 접속해 **메뉴 → 설치 및 바로가기 만들기 → '설치'** 를 눌러 둔다.
+   개발 프로젝트들의 상태를 지켜보고 실행해 보려면 이 대시보드 앱이 꼭 필요하다.
+4. 추천 모델 (provider: nvidia)
    - **GLM 5.3 flash** (`z-ai/glm-5.3-flash`) — 더 좋음, 기본값
    - **Nemotron 3 Ultra** (`nvidia/nemotron-3-ultra-550b-a55b`) — GLM 이 안 될 때 대체용
    - 전체 목록은 `pi --list-models nvidia` 로 조회
