@@ -6,7 +6,6 @@ Termux 에 **명령어 한 줄**만 붙여 넣으면 필요한 것(pi 코딩 에
 ## 설치
 
 **1. Termux 설치** — **[Termux 한글 입력 수정판 (termux-app-ko)](https://github.com/akthfdyd/termux-app-ko/releases)** 의 APK 를 받아 설치한다.
-대부분의 폰은 `arm64-v8a`, 잘 모르겠으면 `universal` APK.
 공식 Termux 가 이미 깔려 있다면 서명이 달라 덮어쓰기가 안 되니 **먼저 삭제**해야 하고, 데이터도 함께 지워진다.
 (디버그 서명 테스트 빌드라 이후 버전은 덮어 설치가 안 될 수 있다.)
 
