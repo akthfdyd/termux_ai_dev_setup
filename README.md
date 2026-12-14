@@ -21,6 +21,11 @@ pkg install -y proot-distro
 proot-distro install ubuntu
 ```
 
+⏳ **Ubuntu 설치(`proot-distro install ubuntu`)는 굉장히 오래 걸린다.** 루트파일시스템을 내려받아 압축을 푸는 과정이라
+네트워크와 기기 성능에 따라 **수십 분**까지 걸릴 수 있고, 출력이 한동안 멈춰 있는 것처럼 보이기도 한다.
+멈춘 게 아니니 **끝날 때까지 기다린다** — Termux 를 닫거나 화면을 끄거나 `Ctrl+C` 로 중단하지 말 것
+(중단되면 `proot-distro remove ubuntu` 후 처음부터 다시 설치). 충전 중 Wi-Fi 환경을 권장한다.
+
 **3. Ubuntu 로 진입**
 
 ```bash
@@ -40,7 +45,6 @@ apt update && apt install -y curl
 
 - 백그라운드에서 Android 가 Termux 를 종료하지 않도록 **Termux 알림창의 `Acquire wakelock`** 을 켜 두고,
   배터리 설정에서 Termux 를 "제한 없음"(최적화 제외)으로 지정한다.
-- 설치는 10분 이상 걸릴 수 있으니 충전 중 Wi-Fi 환경에서 진행한다.
 
 ## 받은 사람이 할 일 (전부 이것)
 
