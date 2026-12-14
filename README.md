@@ -3,9 +3,48 @@
 내가 쓰는 auto_dev_loop 개발/사용 환경(pi 코딩 에이전트 + 헤드리스 브라우저 + auto_dev_loop)을
 **다른 사람의 Android Termux + Ubuntu(proot) 환경에 한 줄로** 구축해 주는 설치 스크립트.
 
+## 사전 준비: Termux + Ubuntu(proot) 설치 (최초 1회)
+
+이미 Termux 안에서 Ubuntu(proot) 로 진입할 수 있다면 이 단계는 건너뛰고 아래 "받은 사람이 할 일" 로 간다.
+
+**1. Termux 설치**
+
+- **F-Droid**(https://f-droid.org/packages/com.termux/) 또는 GitHub Releases(https://github.com/termux/termux-app/releases)에서 설치한다.
+- ⚠️ **Google Play 스토어 버전은 쓰지 않는다** — 오래전에 업데이트가 중단되어 패키지 설치가 실패한다.
+- 설치 후 Termux 를 열고, 저장공간 약 **2GB 이상**(설치물 350MB + Ubuntu 루트파일시스템)과 안정적인 네트워크를 확보한다.
+
+**2. Termux 에서 proot-distro 설치 후 Ubuntu 설치**
+
+```bash
+pkg update -y && pkg upgrade -y     # 중간에 설정 파일 질문이 나오면 Enter(기본값)
+pkg install -y proot-distro
+proot-distro install ubuntu
+```
+
+**3. Ubuntu 로 진입**
+
+```bash
+proot-distro login ubuntu
+```
+
+프롬프트가 `root@localhost:~#` 형태로 바뀌면 Ubuntu 안에 들어온 것이다. 이후 모든 명령은 **이 Ubuntu 셸 안에서** 실행한다.
+(나갈 때는 `exit`, 다시 들어올 때는 같은 `proot-distro login ubuntu`)
+
+**4. Ubuntu 안에서 curl 준비** (새로 설치한 Ubuntu 에는 `curl` 이 없어 아래 설치 한 줄이 실행되지 않는다)
+
+```bash
+apt update && apt install -y curl
+```
+
+**권장 (선택)**
+
+- 백그라운드에서 Android 가 Termux 를 종료하지 않도록 **Termux 알림창의 `Acquire wakelock`** 을 켜 두고,
+  배터리 설정에서 Termux 를 "제한 없음"(최적화 제외)으로 지정한다.
+- 설치는 10분 이상 걸릴 수 있으니 충전 중 Wi-Fi 환경에서 진행한다.
+
 ## 받은 사람이 할 일 (전부 이것)
 
-Termux 에서 Ubuntu(proot) 로 진입한 뒤:
+위 사전 준비를 마치고 Termux 에서 Ubuntu(proot) 로 진입한 뒤:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/install.sh | bash
