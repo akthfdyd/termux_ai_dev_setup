@@ -19,18 +19,13 @@ pkg install -y curl
 curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/termux_bootstrap.sh | bash
 ```
 
-질문 없이 자동으로 진행되며(재실행해도 안전), 다음을 해 준다:
+완료되면 Ubuntu 로 바로 진입한다. 이후 `ubuntu` 한마디로 진입하고, Termux 를 열면 3초 뒤 자동 진입한다(`Ctrl+C` 로 취소).
 
-1. 저장소 갱신(update/upgrade) → `proot-distro` 설치 → Ubuntu 설치
-   ⏳ **Ubuntu 설치는 굉장히 오래 걸린다(수십 분).** 출력이 멈춘 듯 보여도 끝날 때까지 기다리고, Termux 를 닫거나 `Ctrl+C` 로 중단하지 말 것
-   (중단했다면 `proot-distro remove ubuntu` 후 재실행).
-2. `~/.bashrc` 에 등록 (이미 있으면 건너뜀)
-   - `ubuntu` 한마디로 진입하는 alias
-   - Termux 시작 3초 뒤 Ubuntu 자동 진입 (`Ctrl+C` 로 취소)
-3. 완료되면 Ubuntu 로 바로 진입
+**주의 / 팁**
 
-- 진입 없이 설치만: `SKIP_ENTER=1` 을 붙여 실행. 이후 이동은 `ubuntu`, 나올 땐 `exit`.
-- 권장: Termux 알림창의 `Acquire wakelock` 을 켜고, 배터리 설정에서 Termux 를 "제한 없음"으로 지정.
+- ⏳ **Ubuntu 설치는 굉장히 오래 걸린다(수십 분).** 출력이 멈춘 듯 보여도 끝날 때까지 기다리고, Termux 를 닫거나 `Ctrl+C` 로 중단하지 말 것
+  (중단했다면 `proot-distro remove ubuntu` 후 재실행).
+- 충전 중 Wi-Fi 에서 진행하고, 가능하면 Termux 알림창의 `Acquire wakelock` 을 켜 둔다. 배터리 설정에서 Termux 를 "제한 없음"으로 지정해 두면 백그라운드 종료를 줄일 수 있다.
 
 ## 받은 사람이 할 일 (전부 이것)
 
