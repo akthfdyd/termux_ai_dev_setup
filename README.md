@@ -8,7 +8,7 @@
 [Termux](https://f-droid.org/packages/com.termux/)(F-Droid 또는 GitHub 버전, Play 스토어 버전 X)를 설치하고 **Termux 에서** 실행:
 
 ```bash
-pkg install -y curl && curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/termux_bootstrap.sh | bash
+curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/termux_bootstrap.sh | bash
 ```
 
 proot Ubuntu 설치부터 개발환경 구성까지 전부 자동이다. ⏳ **굉장히 오래 걸리니**(Ubuntu 설치만 수십 분) 충전 중 Wi-Fi 에서 끝까지 기다릴 것 (저장공간 2GB 이상, 중단했다면 재실행).

@@ -5,7 +5,6 @@
 #
 # 사용법 (Termux):
 #   curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/termux_bootstrap.sh | bash
-#   (curl 이 없으면 먼저: pkg install -y curl)
 #
 # 하는 일 (멱등 — 재실행해도 안전):
 #   1. 저장소 갱신(update/upgrade) + proot-distro 설치 + Ubuntu 설치 (질문 없이 자동 진행)
