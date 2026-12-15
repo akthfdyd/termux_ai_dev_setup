@@ -5,7 +5,7 @@ Termux 에 **명령어 한 줄**만 붙여 넣으면 필요한 것(pi 코딩 에
 
 ## 설치
 
-**1. Termux 설치** — 공식 Termux 를 설치한다: [F-Droid](https://f-droid.org/packages/com.termux/) 또는 [GitHub Releases](https://github.com/termux/termux-app/releases). (Play 스토어 버전은 쓰지 말 것)
+**1. Termux 설치** — 공식 Termux 를 설치한다: [F-Droid](https://f-droid.org/packages/com.termux/) 또는 [GitHub Releases](https://github.com/termux/termux-app/releases). (⚠️ Google Play 버전에는 설치 불가)
 대부분의 갤럭시 등 국내 폰은 이것으로 한글 입력이 잘 된다.
 
 > 📱 **외산폰 등에서 Termux 한글 입력이 안 된다면** 한글 입력을 고친 수정판 **[termux-app-ko](https://github.com/akthfdyd/termux-app-ko/releases)** 를 대신 설치한다.
