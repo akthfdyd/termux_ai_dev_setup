@@ -1,7 +1,7 @@
 # [auto_dev_loop](https://github.com/akthfdyd/auto_dev_loop) 기반 안드로이드 AI 개발환경
 
 안드로이드 폰만으로 AI 에이전트에게 **"테트리스를 만들어 줘"** 하고 맡기면, 기획부터 구현·테스트·보고까지 알아서 해 주는 개발 환경이다.
-Termux 에 **명령어 한 줄**만 붙여 넣으면 필요한 것(pi 코딩 에이전트 + 헤드리스 브라우저 + [auto_dev_loop](https://github.com/akthfdyd/auto_dev_loop))이 모두 설치된다.
+Termux 에 **명령어 한 줄**만 붙여 넣으면 필요한 것(OpenCode 코딩 에이전트 + 헤드리스 브라우저 + [auto_dev_loop](https://github.com/akthfdyd/auto_dev_loop))이 모두 설치된다.
 
 ## 설치
 
@@ -22,23 +22,14 @@ proot Ubuntu 설치부터 개발환경 구성까지 전부 자동이다. ⏳ **�
 
 ## 설치 후 할 일
 
-설치가 끝나면 pi 가 열린다(나중에는 어디서든 `devloop`). **API 키를 등록해야 쓸 수 있다.**
+설치가 끝나면 OpenCode 가 열린다(나중에는 어디서든 `devloop`). 무료 모델이 기본으로 제공되어 **API 키 없이 바로 쓸 수 있다.**
 
-> [!TIP]
-> 유료 Claude 사용자라면 pi 대신 **Claude Code** 를 설치해서 사용할 수도 있다.
-
-1. pi 에서 **`/login`** 명령으로 API KEY 를 입력한다 (인증은 개인별 — 설치 스크립트는 건드리지 않음).
-   - 키는 **NVIDIA**([build.nvidia.com](https://build.nvidia.com))에 가입해 API key 를 발급받으면 **무료로** 쓸 수 있다.
-2. pi 에서 **`/model`** 명령으로 사용할 모델을 선택한다.
-   - 추천 모델 (provider: nvidia)
-     - **GLM 5.3 flash** (`z-ai/glm-5.3-flash`) — 더 좋음, 기본값
-     - **Nemotron 3 Ultra** (`nvidia/nemotron-3-ultra-550b-a55b`) — GLM 이 안 될 때 대체용
-3. **대시보드 앱 설치** — 모바일 브라우저(크롬 추천)로 `http://127.0.0.1:8000` 에 접속해 **메뉴 → 설치 및 바로가기 만들기 → '설치'** 를 눌러 둔다.
-   개발 프로젝트들의 상태를 지켜보고 실행해 보려면 이 대시보드 앱이 꼭 필요하다.
+**대시보드 앱 설치** — 모바일 브라우저(크롬 추천)로 `http://127.0.0.1:8000` 에 접속해 **메뉴 → 설치 및 바로가기 만들기 → '설치'** 를 눌러 둔다.
+개발 프로젝트들의 상태를 지켜보고 실행해 보려면 이 대시보드 앱이 꼭 필요하다.
 
 ## 개발 예시
 
-1. pi 에 **"테트리스를 만들어 줘"** 라고 이야기한다.
+1. OpenCode 에 **"테트리스를 만들어 줘"** 라고 이야기한다.
 2. **기획 → 구현 → 테스트 → 최종 보고** 전 과정이 끝나면, 대시보드 앱에서 완료된 프로젝트를 눌러 실행해 본다.
 
 | 대시보드 앱 | 완성된 테트리스 |
@@ -49,7 +40,7 @@ proot Ubuntu 설치부터 개발환경 구성까지 전부 자동이다. ⏳ **�
 
 ## Termux 재실행 시 구동 명령어
 
-Termux 를 다시 켜면 (Ubuntu 로 자동 진입한 뒤) 명령어를 입력할 수 있는 상태가 되었을 때 **`devloop`** 를 입력해 pi 를 실행한다.
+Termux 를 다시 켜면 (Ubuntu 로 자동 진입한 뒤) 명령어를 입력할 수 있는 상태가 되었을 때 **`devloop`** 를 입력해 OpenCode 를 실행한다.
 
 ```bash
 devloop
@@ -78,26 +69,26 @@ curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/i
 
 끝. **재실행 = 업데이트**(멱등) — 이미 설치된 것은 건너뛰고, git 저장소는 `git pull` 로 갱신된다.
 
-설치 중 **어떤 질문도 묻지 않고** 끝까지 진행된다 (pi 설치기의 "Start pi now?" 등 프롬프트 전부 자동 처리 —
-Y 를 눌러 pi 가 실행되어 다음 설치가 멈추는 일이 없다). Node.js 는 시스템 설치 없이 `~/.local/share/pi-node`
-아래에 단독으로 깔린다.
+설치 중 **어떤 질문도 묻지 않고** 끝까지 진행된다. 브라우저 환경용 Node.js 는 시스템 설치 없이
+`~/.local/share/adl-node` 아래에 단독으로 깔린다.
 
-설치가 끝나면 **auto_dev_loop 폴더에서 pi 가 바로 실행**된다 (터미널에서 실행한 경우).
-이후에도 어디서든 **`devloop`** 한 줄로 auto_dev_loop 폴더에서 pi 를 시작할 수 있다.
-자동 실행을 끄려면 `PI_AUTOSTART=0`.
+설치가 끝나면 **auto_dev_loop 폴더에서 OpenCode 가 바로 실행**된다 (터미널에서 실행한 경우).
+이후에도 어디서든 **`devloop`** 한 줄로 auto_dev_loop 폴더에서 OpenCode 를 시작할 수 있다.
+자동 실행을 끄려면 `OPENCODE_AUTOSTART=0`.
 
 ## 설치되는 것 / 만들어지는 것
 
 | 대상 | 위치 | 비고 |
 |---|---|---|
 | apt 패키지 | 시스템 | git, curl, ca-certificates, php-cli — 설치 시점 apt 최신 버전 |
-| pi 코딩 에이전트 | `~/.local/share/pi-node/` | pi.dev 공식 설치 스크립트 (Node.js 22+ 포함) |
+| OpenCode 코딩 에이전트 | `~/.opencode/bin/` | opencode.ai 공식 설치 스크립트 |
+| Node.js 22+ | `~/.local/share/adl-node/` | 브라우저(playwright)용 단독 설치 — 시스템 미수정, 새 셸 PATH 에만 등록 (예전 `pi-node` 폴더도 인식) |
 | browser-test | `/root/workspace/browser-test/` | [github.com/akthfdyd/termux_browser_test](https://github.com/akthfdyd/termux_browser_test) 클론 후 구성 (아래 상세) |
 | auto_dev_loop | `/root/workspace/auto_dev_loop/` | [github.com/akthfdyd/auto_dev_loop](https://github.com/akthfdyd/auto_dev_loop) 클론 (feature/termux) |
-| pi 전역 규칙 | `~/.pi/agent/AGENTS.md` | 환경변수/설치/헤드리스 브라우저 규칙. 기존 파일 있으면 백업 후 교체 |
-| pi 기본 설정 | `~/.pi/agent/settings.json` | 없을 때만 생성 (기존 설정 존중) |
-| pi PATH 등록 | `~/.bashrc` | 마커 블록(`# [ai_dev_setup pi PATH]`) — 새 셸부터 `pi` 명령 사용 가능, 중복 등록 안 됨 |
-| devloop 명령 | `/usr/local/bin/devloop` | 어디서든 `devloop` 한 줄 → auto_dev_loop 폴더에서 pi 실행. pi 위치를 스스로 탐색 |
+| OpenCode 전역 규칙 | `~/.config/opencode/AGENTS.md` | 환경변수/설치/헤드리스 브라우저 규칙. 내용이 달라질 때만 백업 후 교체 (재실행해도 백업이 쌓이지 않음) |
+| OpenCode 기본 설정 | `~/.config/opencode/opencode.json` | 자동 승인 모드(권한 확인 창 없이 진행). 없을 때만 생성 (기존 설정 존중) |
+| OpenCode PATH 등록 | `~/.bashrc` | 마커 블록(`# [ai_dev_setup opencode PATH]`) — 새 셸부터 `opencode` 명령 사용 가능, 중복 등록 안 됨 |
+| devloop 명령 | `/usr/local/bin/devloop` | 어디서든 `devloop` 한 줄 → auto_dev_loop 폴더에서 opencode 실행. opencode 위치를 스스로 탐색 |
 | 서비스 자동 시작 | `/usr/local/bin/devloop-services` + `~/.bashrc` | PHP 서버(8000)와 헤드리스 크롬(9222)을 설치 직후 기동하고, 셸 진입 시마다 꺼져 있으면 복구. 마커 블록(`# [ai_dev_setup services autostart]`), 중복 등록 안 됨 |
 
 ### browser-test 구성 방식 (시스템 미수정)
@@ -110,7 +101,7 @@ Y 를 눌러 pi 가 실행되어 다음 설치가 멈추는 일이 없다). Node
   aarch64 는 레포 포함 .deb, x86_64 등은 설치 시점 apt 로 호스트 아키텍처 .deb 를 받아 구성
 - `bin/webread` — URL → 제목+본문 텍스트 추출 (JS 렌더링 포함)
 - `bin/chrome-headless` — chromium CLI 래퍼 (`--dump-dom`, 스크린샷 등)
-- `README.md` — 브라우저 도구 사용법 (pi 에이전트가 문제 해결 시 읽는 문서)
+- `README.md` — 브라우저 도구 사용법 (OpenCode 에이전트가 문제 해결 시 읽는 문서)
 
 래퍼/스크립트는 자기 위치 기준으로 동작하므로 `WORKSPACE_DIR` 을 바꿔 설치해도 된다.
 
@@ -119,7 +110,7 @@ Y 를 눌러 pi 가 실행되어 다음 설치가 멈추는 일이 없다). Node
 ## 용량 / 네트워크
 
 - 다운로드 합계 약 350MB 내외 (apt 패키지 + Chromium shell + Node.js + 레포 클론)
-- 도달 필요: ports.ubuntu.com, pi.dev, npm registry, playwright CDN, github.com
+- 도달 필요: ports.ubuntu.com, opencode.ai, npm registry, playwright CDN, github.com
 
 ## 배포자(나) 절차
 
@@ -138,24 +129,30 @@ Y 를 눌러 pi 가 실행되어 다음 설치가 멈추는 일이 없다). Node
 
 ```bash
 WORKSPACE_DIR=/root/workspace bash install.sh   # 작업 루트 변경
-SKIP_APT=1 SKIP_PI=1 SKIP_BROWSER=1 SKIP_ADL=1 SKIP_PICONF=1 SKIP_SERVICES=1 SKIP_VERIFY=1 bash install.sh
+SKIP_APT=1 SKIP_OPENCODE=1 SKIP_BROWSER=1 SKIP_ADL=1 SKIP_OCCONF=1 SKIP_SERVICES=1 SKIP_VERIFY=1 bash install.sh
                                                 # 단계별 건너뛰기 (재실행/부분 재설치)
 ADL_BRANCH=main bash install.sh                 # auto_dev_loop 브랜치 변경
 FORCE_BROWSER=1 bash install.sh                 # 미지원 아키텍처에서도 브라우저 설치 강제 시도
-PI_NODE_VERSION=22.23.0 bash install.sh         # 단독 설치할 Node.js 버전 지정
-PI_AUTOSTART=0 bash install.sh                  # 설치 후 pi 자동 실행 끄기
+NODE_VERSION=22.23.0 bash install.sh            # 단독 설치할 Node.js 버전 지정
+OPENCODE_AUTOSTART=0 bash install.sh            # 설치 후 opencode 자동 실행 끄기
 ```
 
 ## 문제 해결
 
 - **"클론 실패"** → 세 레포가 모두 공개(public)인지, 브랜치 이름(`feature/termux`)이 맞는지 확인
 - **Chromium 실행 시 라이브러리 not found** → `browser-test/README.md` §4.3 (부족한 패키지 .deb 를 `debs/` 에 추가 후 재실행)
-- **pi 설치 실패 / 설치 후에도 pi 를 못 찾음** → 설치 로그 `/tmp/ai_dev_setup_pi_install.log` 확인.
-  pi 를 직접 설치한 뒤 이 스크립트를 다시 실행하면 설치 위치(`~/.pi/agent/bin`, `~/.local/bin`,
-  `~/.local/share/pi-node/*/bin`)를 자동 감지해 재설치를 건너뛴다
-- **pi 를 못 찾음 (일상 사용)** → 설치 스크립트가 `~/.bashrc` 에 pi PATH 를 등록하므로 새 셸에서 다시 시도.
-  어디서든 `devloop` 명령도 사용 가능 (pi 위치를 스스로 탐색)
+- **opencode 설치 실패 / 설치 후에도 opencode 를 못 찾음** → 설치 로그 `/tmp/ai_dev_setup_opencode_install.log` 확인.
+  opencode 를 직접 설치한 뒤 이 스크립트를 다시 실행하면 설치 위치(`~/.opencode/bin`, `~/.local/bin`)를
+  자동 감지해 재설치를 건너뛴다
+- **opencode 를 못 찾음 (일상 사용)** → 설치 스크립트가 `~/.bashrc` 에 opencode PATH 를 등록하므로 새 셸에서 다시 시도.
+  어디서든 `devloop` 명령도 사용 가능 (opencode 위치를 스스로 탐색)
 - **아키텍처** → aarch64(검증 환경, 레포의 arm64 .deb 사용), x86_64(자동 대응 — sysroot 를 설치 시점 apt 로 구성),
   그 외(armv7, riscv64 등)는 playwright 가 리눅스 Chromium 빌드를 제공하지 않아 **브라우저만 자동 건너뛰고**
-  pi · auto_dev_loop 등 나머지는 그대로 설치된다 (굳이 시도하려면 `FORCE_BROWSER=1` 로 재실행)
+  opencode · auto_dev_loop 등 나머지는 그대로 설치된다 (굳이 시도하려면 `FORCE_BROWSER=1` 로 재실행)
 - **스크린샷/PDF 의 글자가 □ 로 깨짐** → 폰트 미설치 때문 (텍스트 추출에는 영향 없음). `browser-test/README.md` §2.3 참조
+
+## 참고사항
+
+- **모델 선택** — OpenCode 에서 **`/models`** 명령으로 사용할 모델을 고른다 (무료 모델 목록이 보인다).
+- **다른 서비스의 모델 사용** — **`/connect`** 명령으로 API KEY 를 등록한다 (인증은 개인별 — 설치 스크립트는 건드리지 않음).
+- **자동 승인 모드** — 설치 스크립트가 `~/.config/opencode/opencode.json` 에 모든 권한을 허용(`allow`)하도록 기록해 두어, 개발 도중 "허용하시겠습니까?" 확인 창에서 멈추지 않는다. 확인을 받고 싶다면 이 파일의 `permission` 값을 `ask` 로 바꾼다.

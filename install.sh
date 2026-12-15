@@ -9,25 +9,26 @@
 #
 # 설치/구성되는 것:
 #   1. apt 패키지        : git, curl, ca-certificates, php-cli (시스템 설치, apt 최신 버전)
-#   2. pi 코딩 에이전트  : pi.dev 공식 설치 스크립트 — 완전 무인 실행 (질문/"Start pi now?" 프롬프트 없음).
-#                          Node.js 22+ 는 시스템 설치 없이 ~/.local/share/pi-node 아래 단독으로 먼저
-#                          확보한 뒤 설치기에 넘긴다. 이미 pi 가 있으면 설치 위치를 직접 찾아 건너뜀.
+#   2. OpenCode 에이전트 : opencode.ai 공식 설치 스크립트 — 완전 무인 실행 (설치 위치 ~/.opencode/bin).
+#                          이미 opencode 가 있으면 설치 위치를 직접 찾아 건너뜀.
+#                          (브라우저 단계용 Node.js 22+ 는 시스템 설치 없이 ~/.local/share/adl-node 아래 단독 설치)
 #   3. browser-test      : github.com/akthfdyd/browser-test 클론 후 자동화 환경 구성
 #                          - playwright-core (npm)
 #                          - Chromium headless shell (~/.cache/ms-playwright)
 #                          - 실행 라이브러리 sysroot (레포의 .deb 75개를 압축만 품 — 설치 아님)
 #   4. auto_dev_loop     : github.com/akthfdyd/auto_dev_loop 클론 (feature/termux)
-#   5. pi 에이전트 설정  : ~/.pi/agent/AGENTS.md (전역 규칙 + 브라우저 도구 규칙), settings.json,
-#                          PATH 등록(~/.bashrc 마커 블록), devloop 단축 명령(어디서든 auto_dev_loop 에서 pi 시작)
+#   5. OpenCode 설정     : ~/.config/opencode/AGENTS.md (전역 규칙 + 브라우저 도구 규칙),
+#                          opencode.json (자동 승인 모드 — 권한 확인 창 없이 끝까지 진행, 없을 때만 생성),
+#                          PATH 등록(~/.bashrc 마커 블록), devloop 단축 명령(어디서든 auto_dev_loop 에서 opencode 시작)
 #
-# 설치 끝나면 auto_dev_loop 폴더에서 pi 가 자동 실행됨 (PI_AUTOSTART=0 으로 끌 수 있음)
+# 설치 끝나면 auto_dev_loop 폴더에서 opencode 가 자동 실행됨 (OPENCODE_AUTOSTART=0 으로 끌 수 있음)
 #
 # 재실행 = 업데이트: 이미 있는 것은 건너뛰고, git 저장소는 pull 로 갱신(멱등)
 #
 # 지원 아키텍처: aarch64(검증 환경 — 레포 포함 .deb 사용), x86_64(자동 대응 —
 #               Chromium 은 playwright 가 호스트용을 자동 받고, sysroot 는 설치 시점 apt 로 구성).
 #               그 외(armv7, riscv64 등)는 playwright 가 리눅스 Chromium 빌드를 제공하지 않아
-#               브라우저(browser-test)만 건너뛰고, pi · auto_dev_loop 등 나머지는 그대로 설치.
+#               브라우저(browser-test)만 건너뛰고, opencode · auto_dev_loop 등 나머지는 그대로 설치.
 #               (브라우저를 굳이 시도해 보려면 FORCE_BROWSER=1 로 재실행)
 #
 # 환경변수로 조정 가능 (기본값):
@@ -35,12 +36,12 @@
 #   BT_REPO_URL=https://github.com/akthfdyd/termux_browser_test.git
 #   ADL_REPO_URL=https://github.com/akthfdyd/auto_dev_loop.git
 #   ADL_BRANCH=feature/termux
-#   SKIP_APT=1 SKIP_PI=1 SKIP_BROWSER=1 SKIP_ADL=1 SKIP_PICONF=1 SKIP_SERVICES=1 SKIP_VERIFY=1
+#   SKIP_APT=1 SKIP_OPENCODE=1 SKIP_BROWSER=1 SKIP_ADL=1 SKIP_OCCONF=1 SKIP_SERVICES=1 SKIP_VERIFY=1
 #                                                    해당 단계 건너뛰기 (SKIP_SERVICES: PHP 서버/크롬 자동 시작 등록)
-#   PI_NODE_VERSION=22.23.0                                        단독 설치할 Node.js 버전
+#   NODE_VERSION=22.23.0                                           단독 설치할 Node.js 버전
 #
 # 용량: 약 350MB 내외 (apt 패키지 + Chromium shell + Node.js + 레포 클론)
-# 네트워크: ports.ubuntu.com, pi.dev, npm registry, playwright CDN, github.com
+# 네트워크: ports.ubuntu.com, opencode.ai, npm registry, playwright CDN, github.com
 # ============================================================================
 set -u
 
@@ -52,7 +53,8 @@ BT_DIR_DEFAULT="/root/workspace/browser-test"
 BT_REPO_URL="${BT_REPO_URL:-https://github.com/akthfdyd/termux_browser_test.git}"
 ADL_REPO_URL="${ADL_REPO_URL:-https://github.com/akthfdyd/auto_dev_loop.git}"
 ADL_BRANCH="${ADL_BRANCH:-feature/termux}"
-PI_AGENT_DIR="$HOME/.pi/agent"
+OC_CONFIG_DIR="$HOME/.config/opencode"
+NODE_HOME="$HOME/.local/share/adl-node"
 
 # browser-test sysroot 를 구성할 .deb 패키지 75개 (Ubuntu 26.04 기준 패키지 이름).
 # aarch64 는 레포에 포함된 arm64 .deb 을 쓰고(부족분만 apt 보충), 다른 아키텍처는
@@ -72,6 +74,7 @@ libxml2-16 libxrandr2 libxrender1 libxres1 libxshmfence1 libxtst6 linux-sysctl-d
 mesa-libgallium python3 python3-minimal python3.14 python3.14-minimal shared-mime-info
 systemd systemd-cryptsetup systemd-resolved systemd-sysv systemd-timesyncd
 user-session-migration x11-common xdg-user-dirs xkb-data
+libsqlite3-0
 "
 
 # ---------------- 공통 유틸 ----------------
@@ -80,13 +83,18 @@ ok()    { echo "    OK: $1"; }
 warn()  { echo "    경고: $1" >&2; }
 die()   { echo "    오류: $1" >&2; exit 1; }
 
-# pi 가 설치하는 Node.js bin 디렉터리를 PATH 앞에 붙임 (이 스크립트 내 node/npm/npx 확보용)
-ensure_pi_node_path() {
-    local d
-    d="$(ls -d "$HOME"/.local/share/pi-node/node-v*/bin 2>/dev/null | sort -V | tail -1)"
-    if [ -z "$d" ] && [ -d "$HOME/.local/share/pi-node/current/bin" ]; then
-        d="$HOME/.local/share/pi-node/current/bin"
-    fi
+# 단독 설치한 Node.js bin 디렉터리를 PATH 앞에 붙임 (이 스크립트 내 node/npm/npx 확보용)
+# (예전 설치가 쓰던 pi-node 폴더도 계속 인식한다)
+ensure_node_path() {
+    local d base
+    for base in "$NODE_HOME" "$HOME/.local/share/pi-node"; do
+        d="$(ls -d "$base"/node-v*/bin 2>/dev/null | sort -V | tail -1)"
+        if [ -z "$d" ] && [ -d "$base/current/bin" ]; then
+            d="$base/current/bin"
+        fi
+        [ -n "$d" ] && break
+    done
+    NODE_BIN_DIR="${d:-}"
     if [ -n "$d" ]; then
         case ":$PATH:" in
             *":$d:"*) ;;
@@ -95,25 +103,24 @@ ensure_pi_node_path() {
     fi
 }
 
-# pi 실행파일 탐색: PATH 외에 pi.dev 설치기가 쓰는 알려진 위치를 직접 확인.
-# (설치기는 PATH 추가를 .bashrc 에만 하므로, 비로그인 셸인 이 스크립트는 셸 재시작 없이는 pi 를 못 본다)
-find_pi_bin() {
-    command -v pi >/dev/null 2>&1 && return 0
+# opencode 실행파일 탐색: PATH 외에 opencode 설치기가 쓰는 알려진 위치를 직접 확인.
+# (설치기의 PATH 추가는 셸 rc 파일에만 반영되므로, 비로그인 셸인 이 스크립트는 셸 재시작 없이는 못 본다)
+find_oc_bin() {
+    command -v opencode >/dev/null 2>&1 && return 0
     local d
-    for d in "$HOME/.pi/agent/bin" "$HOME/.local/bin" \
-             "$HOME/.local/share/pi-node/current/bin" "$HOME"/.local/share/pi-node/node-v*/bin; do
-        [ -x "$d/pi" ] || continue
+    for d in "$HOME/.opencode/bin" "$HOME/.local/bin" "/usr/local/bin"; do
+        [ -x "$d/opencode" ] || continue
         case ":$PATH:" in
             *":$d:"*) ;;
             *) export PATH="$d:$PATH" ;;
         esac
-        command -v pi >/dev/null 2>&1 && return 0
+        command -v opencode >/dev/null 2>&1 && return 0
     done
     return 1
 }
 
-# Node.js 22+ 단독 설치 (pi 설치 전제조건). 시스템 설치 없이 ~/.local/share/pi-node 아래에만 풀어 씀 —
-# pi.dev 설치기의 standalone 방식과 동일 구조. 기존 node 가 22 미만이면 PATH 우선순위로 대체.
+# Node.js 22+ 단독 설치 (browser-test 의 playwright 용). 시스템 설치 없이 ~/.local/share/adl-node 아래에만 풀어 씀.
+# 기존 node 가 22 미만이면 PATH 우선순위로 대체.
 ensure_standalone_node() {
     if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
         cur="$(node -v 2>/dev/null | sed 's/^v//')"
@@ -129,21 +136,21 @@ ensure_standalone_node() {
         armv7l|armv8l) na=armv7l ;;
         *) die "Node.js 자동 설치 미지원 아키텍처: $(uname -m) (수동 설치 후 재실행)" ;;
     esac
-    local ver="${PI_NODE_VERSION:-22.23.0}"
-    local ndir="$HOME/.local/share/pi-node/node-v${ver}-linux-${na}"
+    local ver="${NODE_VERSION:-22.23.0}"
+    local ndir="$NODE_HOME/node-v${ver}-linux-${na}"
     if [ ! -x "$ndir/bin/node" ]; then
-        echo "    Node.js v${ver} (${na}) 단독 설치 중 (~40MB, pi-node 아래에만 설치)..."
+        echo "    Node.js v${ver} (${na}) 단독 설치 중 (~40MB, adl-node 아래에만 설치)..."
         mkdir -p "$ndir"
         curl -fsSL "https://nodejs.org/dist/v${ver}/node-v${ver}-linux-${na}.tar.gz" \
             | tar -xzf - -C "$ndir" --strip-components=1 \
             || die "Node.js 다운로드 실패 (nodejs.org 에서 v${ver} linux-${na} 확인)"
     fi
-    if [ -e "$HOME/.local/share/pi-node/current" ] && [ ! -L "$HOME/.local/share/pi-node/current" ]; then
-        warn "$HOME/.local/share/pi-node/current 가 심볼릭 링크가 아니라 건드리지 않음"
+    if [ -e "$NODE_HOME/current" ] && [ ! -L "$NODE_HOME/current" ]; then
+        warn "$NODE_HOME/current 가 심볼릭 링크가 아니라 건드리지 않음"
     else
-        ln -sfn "$ndir" "$HOME/.local/share/pi-node/current"
+        ln -sfn "$ndir" "$NODE_HOME/current"
     fi
-    ensure_pi_node_path
+    ensure_node_path
     command -v node >/dev/null 2>&1 || die "Node.js 설치 후에도 node 를 찾지 못했습니다"
 }
 
@@ -195,7 +202,7 @@ case "$ARCH" in
     x86_64)  warn "아키텍처: x86_64 — Chromium 은 자동으로 x64 용을 받고, sysroot 는 설치 시점 apt 로 구성합니다 (레포의 .deb 는 arm64 용이라 미사용). 검증 환경은 arm64 입니다." ;;
     *)       BROWSER_ARCH_OK=0
              warn "아키텍처: $ARCH — playwright 의 리눅스 Chromium 빌드는 x64/arm64 만 제공됩니다."
-             warn "→ STEP 3 (브라우저)는 건너뛰고, 나머지 구성요소(pi, auto_dev_loop 등)는 그대로 설치합니다." ;;
+             warn "→ STEP 3 (브라우저)는 건너뛰고, 나머지 구성요소(opencode, auto_dev_loop 등)는 그대로 설치합니다." ;;
 esac
 [ "$(id -u)" = "0" ] || warn "root 가 아닙니다. 기본 경로(/root/workspace)를 쓰려면 WORKSPACE_DIR 을 지정하세요."
 [ -d /data/data/com.termux ] || warn "Termux proot 환경으로 보이지 않습니다 (이 설치 세트는 Termux+Ubuntu proot 전용 설계입니다)."
@@ -227,44 +234,39 @@ else
     ok "git $(git --version | awk '{print $3}') / php $(php -r 'echo PHP_VERSION;')"
 fi
 
-# ---------------- STEP 2: pi 코딩 에이전트 ----------------
-ensure_pi_node_path
-if [ "${SKIP_PI:-0}" = "1" ]; then
-    step 2 "pi 코딩 에이전트 — 건너뜀 (SKIP_PI=1)"
-elif find_pi_bin; then
-    step 2 "pi 코딩 에이전트 — 이미 설치됨"
-    ok "pi $(pi --version 2>/dev/null || echo '?') ($(command -v pi))"
+# ---------------- STEP 2: OpenCode 코딩 에이전트 ----------------
+ensure_node_path
+if [ "${SKIP_OPENCODE:-0}" = "1" ]; then
+    step 2 "OpenCode — 건너뜀 (SKIP_OPENCODE=1)"
+elif find_oc_bin; then
+    step 2 "OpenCode — 이미 설치됨"
+    ok "opencode $(opencode --version 2>/dev/null || echo '?') ($(command -v opencode))"
 else
-    step 2 "pi 코딩 에이전트 설치 (pi.dev 공식 설치 스크립트 — 완전 무인)"
+    step 2 "OpenCode 설치 (opencode.ai 공식 설치 스크립트 — 완전 무인)"
     command -v curl >/dev/null 2>&1 || die "curl 이 없습니다. STEP 1 이 정상 실행됐는지 확인하세요."
 
-    # 완전 무인 설치:
-    #  ① Node 22+ 를 미리 확보해 설치기의 node 설치 프롬프트를 없애고
-    #  ② stdout 을 파이프로 돌려 TTY 프롬프트("Start pi now?" — Y 면 pi 실행으로 멈춤)를 차단하고
-    #  ③ setsid 로 제어 터미널을 떼어 /dev/tty 프롬프트(PATH 추가 질문)도 자동 건너뛰게 한다
-    ensure_standalone_node
-    PI_LOG=/tmp/ai_dev_setup_pi_install.log
-    echo "    설치 로그: $PI_LOG"
-    SETSID=""
-    command -v setsid >/dev/null 2>&1 && SETSID="setsid"
+    # --no-modify-path: 셸 rc 수정은 STEP 5 에서 마커 블록으로 직접 한다 (중복 등록 방지)
+    OC_LOG=/tmp/ai_dev_setup_opencode_install.log
+    echo "    설치 로그: $OC_LOG"
     set -o pipefail
-    curl -fsSL https://pi.dev/install.sh | $SETSID sh 2>&1 | tee "$PI_LOG" \
-        || warn "pi.dev 설치 스크립트가 실패로 끝났습니다 (로그: $PI_LOG)"
+    curl -fsSL https://opencode.ai/install | bash -s -- --no-modify-path 2>&1 | tee "$OC_LOG" \
+        || warn "opencode 설치 스크립트가 실패로 끝났습니다 (로그: $OC_LOG)"
     set +o pipefail
 
-    ensure_pi_node_path
-    if ! find_pi_bin; then
-        warn "설치 후에도 pi 실행 파일을 찾지 못했습니다 (로그: $PI_LOG)"
-        die "pi 설치 실패 — 아키텍처($ARCH) 미지원일 수 있습니다. pi 를 직접 설치한 뒤 재실행하면 자동 감지해 건너뜁니다."
+    if ! find_oc_bin; then
+        warn "설치 후에도 opencode 실행 파일을 찾지 못했습니다 (로그: $OC_LOG)"
+        die "opencode 설치 실패 — 아키텍처($ARCH) 미지원일 수 있습니다. opencode 를 직접 설치한 뒤 재실행하면 자동 감지해 건너뜁니다."
     fi
-    ok "pi $(pi --version 2>/dev/null || echo '?') ($(command -v pi))"
+    ok "opencode $(opencode --version 2>/dev/null || echo '?') ($(command -v opencode))"
 fi
-ensure_pi_node_path
+# Node.js 22+ 확보 (browser-test 의 playwright 용 — 이미 충분하면 건너뜀)
+ensure_standalone_node
+ensure_node_path
 if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
     ok "node $(node --version) / npm $(npm --version)"
 elif [ "$BROWSER_ARCH_OK" = "1" ]; then
-    command -v node >/dev/null 2>&1 || die "node 를 찾지 못했습니다 (pi 설치 확인 필요)"
-    command -v npm  >/dev/null 2>&1 || die "npm 을 찾지 못했습니다 (pi 설치 확인 필요)"
+    command -v node >/dev/null 2>&1 || die "node 를 찾지 못했습니다 (Node.js 단독 설치 확인 필요)"
+    command -v npm  >/dev/null 2>&1 || die "npm 을 찾지 못했습니다 (Node.js 단독 설치 확인 필요)"
 else
     warn "node/npm 를 찾지 못했습니다 — 브라우저 단계는 이미 건너뛰어지므로 계속 진행합니다."
 fi
@@ -322,9 +324,16 @@ else
     NEED_BUILD=1
     if [ -f "$STAMP" ] && [ "$(cat "$STAMP" 2>/dev/null)" = "$ARCH" ]; then
         NEWER="$(find "$DEB_DIR" -name '*.deb' -newer "$STAMP" -print -quit 2>/dev/null || true)"
-        if [ -z "$NEWER" ]; then
+        # 목록(DEB_PACKAGES)에 새로 추가돼 .deb 가 아직 없는 패키지가 있으면 재생성 (기존 설치 업그레이드용)
+        MISSING_DEB=""
+        for p in $DEB_PACKAGES; do
+            ls "$DEB_DIR/${p}_"*.deb >/dev/null 2>&1 || { MISSING_DEB="$p"; break; }
+        done
+        if [ -z "$NEWER" ] && [ -z "$MISSING_DEB" ]; then
             NEED_BUILD=0
             ok "sysroot 이미 최신 (아키텍처 $ARCH, 새 .deb 없음)"
+        elif [ -n "$MISSING_DEB" ]; then
+            echo "    sysroot 갱신 필요 — 새 라이브러리 패키지 추가됨 ($MISSING_DEB 등)"
         fi
     fi
     if [ "$NEED_BUILD" = "1" ]; then
@@ -388,22 +397,19 @@ else
     ensure_repo "$ADL_DIR" "$ADL_REPO_URL" "$ADL_BRANCH"
 fi
 
-# ---------------- STEP 5: pi 에이전트 설정 (브라우저 도구 규칙 등) ----------------
-if [ "${SKIP_PICONF:-0}" = "1" ]; then
-    step 5 "pi 에이전트 설정 — 건너뜀 (SKIP_PICONF=1)"
+# ---------------- STEP 5: OpenCode 설정 (브라우저 도구 규칙 등) ----------------
+if [ "${SKIP_OCCONF:-0}" = "1" ]; then
+    step 5 "OpenCode 설정 — 건너뜀 (SKIP_OCCONF=1)"
 else
-    step 5 "pi 에이전트 설정 ($PI_AGENT_DIR)"
+    step 5 "OpenCode 설정 ($OC_CONFIG_DIR)"
 
-    mkdir -p "$PI_AGENT_DIR"
+    mkdir -p "$OC_CONFIG_DIR"
 
-    # 5-1. 전역 AGENTS.md (브라우저 도구 사용 규칙 포함). 기존 것은 백업 후 교체.
-    if [ -f "$PI_AGENT_DIR/AGENTS.md" ]; then
-        BAK="$PI_AGENT_DIR/AGENTS.md.bak.$(date +%Y%m%d%H%M%S)"
-        cp -a "$PI_AGENT_DIR/AGENTS.md" "$BAK"
-        warn "기존 AGENTS.md 백업: $BAK"
-    fi
+    # 5-1. 전역 AGENTS.md (브라우저 도구 사용 규칙 포함). 먼저 임시 파일(.new)에 쓰고,
+    #      기존 것과 내용이 같으면 그대로 두고, 다르면 백업 후 교체 (재실행해도 백업이 쌓이지 않음)
+    AGENTS_NEW="$OC_CONFIG_DIR/AGENTS.md.new"
     if [ "$BT_READY" = "1" ]; then
-        cat <<'EOF' | sed "s|__BT_DIR__|$BT_DIR|g" > "$PI_AGENT_DIR/AGENTS.md"
+        cat <<'EOF' | sed "s|__BT_DIR__|$BT_DIR|g" > "$AGENTS_NEW"
 # 글로벌 규칙
 
 ## 환경변수 규칙
@@ -424,10 +430,10 @@ else
 - 이 구성은 시스템 미수정(로컬 sysroot) 방식이므로, apt 시스템 설치 등으로 대체하거나 보완하려고 시도하지 않는다.
 - 브라우저 관련 문제가 생기면 README.md의 트러블슈팅 절을 따른다.
 EOF
-        ok "AGENTS.md 기록 완료 (전역 규칙 + 헤드리스 브라우저 도구 규칙)"
+        AGENTS_NOTE="전역 규칙 + 헤드리스 브라우저 도구 규칙"
     else
         # 브라우저 미설치 환경(미지원 아키텍처 등) — 없는 도구를 가리키는 규칙은 뺀다
-        cat <<'EOF' > "$PI_AGENT_DIR/AGENTS.md"
+        cat <<'EOF' > "$AGENTS_NEW"
 # 글로벌 규칙
 
 ## 환경변수 규칙
@@ -442,37 +448,67 @@ EOF
   3. 설치 방법 — 사용할 패키지 관리 도구(npm, pip, apt 등), 저장소/출처, 예상 용량, 시스템에 미치는 영향
 - 허락 없이 임의로 설치를 진행하지 않는다.
 EOF
-        ok "AGENTS.md 기록 완료 (전역 규칙만 — 브라우저 미설치라 브라우저 규칙 제외)"
+        AGENTS_NOTE="전역 규칙만 — 브라우저 미설치라 브라우저 규칙 제외"
+    fi
+    if [ -f "$OC_CONFIG_DIR/AGENTS.md" ] && cmp -s "$AGENTS_NEW" "$OC_CONFIG_DIR/AGENTS.md"; then
+        rm -f "$AGENTS_NEW"
+        ok "AGENTS.md 이미 최신 — 변경 없음"
+    else
+        if [ -f "$OC_CONFIG_DIR/AGENTS.md" ]; then
+            BAK="$OC_CONFIG_DIR/AGENTS.md.bak.$(date +%Y%m%d%H%M%S)"
+            cp -a "$OC_CONFIG_DIR/AGENTS.md" "$BAK"
+            warn "기존 AGENTS.md 백업: $BAK"
+        fi
+        mv -f "$AGENTS_NEW" "$OC_CONFIG_DIR/AGENTS.md"
+        ok "AGENTS.md 기록 완료 ($AGENTS_NOTE)"
     fi
 
-    # 5-2. settings.json — 없을 때만 기록 (기존 설정 존중)
-    if [ -f "$PI_AGENT_DIR/settings.json" ]; then
-        ok "settings.json 이미 존재 — 건드리지 않음"
+    # 5-2. opencode.json — 자동 승인 모드 (권한 확인 창 없이 끝까지 진행). 없을 때만 기록 (기존 설정 존중)
+    #      프로젝트 밖 디렉터리(/tmp/chrome-driver 등) 접근도 묻지 않도록 external_directory 포함
+    if [ -f "$OC_CONFIG_DIR/opencode.json" ]; then
+        ok "opencode.json 이미 존재 — 건드리지 않음"
     else
-        cat > "$PI_AGENT_DIR/settings.json" <<'EOF'
+        cat > "$OC_CONFIG_DIR/opencode.json" <<'EOF'
 {
-  "theme": "dark",
-  "defaultProvider": "nvidia",
-  "defaultModel": "z-ai/glm-5.3-flash",
-  "defaultThinkingLevel": "high"
+  "$schema": "https://opencode.ai/config.json",
+  "permission": {
+    "*": "allow",
+    "external_directory": "allow",
+    "doom_loop": "allow"
+  }
 }
 EOF
-        ok "settings.json 기록 완료 (provider/model 기본값 — 인증은 개인별 설정 필요)"
+        ok "opencode.json 기록 완료 (자동 승인 모드 — 권한 확인 없이 진행)"
     fi
 
-    # 5-3. PATH 등록 — 비대화형 설치라 pi.dev 설치기의 "PATH 추가" 프롬프트가 건너뛰어졌으므로
+    # 5-3. PATH 등록 — 설치기는 --no-modify-path 로 실행했으므로
     #      여기서 .bashrc 에 마커 블록으로 추가 (중복 실행 방지)
-    if command -v pi >/dev/null 2>&1; then
-        PI_BIN_DIR="$(dirname "$(command -v pi)")"
-        if grep -qF "[ai_dev_setup pi PATH]" "$HOME/.bashrc" 2>/dev/null; then
+    if command -v opencode >/dev/null 2>&1; then
+        OC_BIN_DIR="$(dirname "$(command -v opencode)")"
+        if grep -qF "[ai_dev_setup opencode PATH]" "$HOME/.bashrc" 2>/dev/null; then
             ok "PATH 등록 이미 있음 (~/.bashrc)"
         else
-            printf '\n# [ai_dev_setup pi PATH]\nexport PATH="%s:$PATH"\n' "$PI_BIN_DIR" >> "$HOME/.bashrc"
-            ok "PATH 등록 완료 (~/.bashrc — 새 셸부터 pi 명령 사용 가능)"
+            printf '\n# [ai_dev_setup opencode PATH]\nexport PATH="%s:$PATH"\n' "$OC_BIN_DIR" >> "$HOME/.bashrc"
+            ok "PATH 등록 완료 (~/.bashrc — 새 셸부터 opencode 명령 사용 가능)"
         fi
     fi
 
-    # 5-4. devloop 단축 명령 — 한 줄로 auto_dev_loop 폴더에서 pi 시작 (초보자용 진입점)
+    # 5-3b. 단독 설치한 Node.js 도 새 셸 PATH 에 등록 — 에이전트가 bin/webread (node 필요) 를 쓰려면 필요.
+    #       버전이 바뀌어도 유지되도록 심볼릭 링크(current)를 우선 사용. 시스템 설치는 하지 않음.
+    ensure_node_path
+    NODE_RC_DIR=""
+    if [ -d "$NODE_HOME/current/bin" ]; then NODE_RC_DIR="$NODE_HOME/current/bin"
+    elif [ -n "${NODE_BIN_DIR:-}" ]; then NODE_RC_DIR="$NODE_BIN_DIR"; fi
+    if [ -n "$NODE_RC_DIR" ]; then
+        if grep -qF "[ai_dev_setup node PATH]" "$HOME/.bashrc" 2>/dev/null; then
+            ok "Node PATH 등록 이미 있음 (~/.bashrc)"
+        else
+            printf '\n# [ai_dev_setup node PATH]\n[ -d "%s" ] && export PATH="%s:$PATH"\n' "$NODE_RC_DIR" "$NODE_RC_DIR" >> "$HOME/.bashrc"
+            ok "Node PATH 등록 완료 (~/.bashrc — 새 셸부터 node/npm 사용 가능)"
+        fi
+    fi
+
+    # 5-4. devloop 단축 명령 — 한 줄로 auto_dev_loop 폴더에서 opencode 시작 (초보자용 진입점)
     DEVLOOP_BIN=""
     for DD in /usr/local/bin "$HOME/.local/bin"; do
         if [ -d "$DD" ] && [ -w "$DD" ]; then DEVLOOP_BIN="$DD/devloop"; break; fi
@@ -480,28 +516,34 @@ EOF
     if [ -n "$DEVLOOP_BIN" ]; then
         cat > "$DEVLOOP_BIN" <<DEVLOOP_EOF
 #!/usr/bin/env bash
-# devloop — auto_dev_loop 폴더에서 pi 코딩 에이전트 실행 (ai_dev_setup 설치 스크립트가 생성)
-# 사용법: devloop [pi 옵션/인수...]  (인수는 pi 에 그대로 전달 — 예: devloop --version)
+# devloop — auto_dev_loop 폴더에서 opencode 코딩 에이전트 실행 (ai_dev_setup 설치 스크립트가 생성)
+# 사용법: devloop [opencode 옵션/인수...]  (인수는 opencode 에 그대로 전달 — 예: devloop --version)
 set -u
 ADL_DIR="$ADL_DIR"
 cd "\$ADL_DIR" 2>/dev/null || { echo "auto_dev_loop 폴더(\$ADL_DIR)가 없습니다 — ai_dev_setup 을 먼저 실행하세요" >&2; exit 1; }
-# pi 위치 자동 탐색 (비로그인 셸/PATH 미등록 환경 대비)
-for d in "\$HOME/.pi/agent/bin" "\$HOME/.local/bin" "\$HOME"/.local/share/pi-node/node-v*/bin "\$HOME/.local/share/pi-node/current/bin"; do
-    [ -x "\$d/pi" ] || continue
+# opencode 위치 자동 탐색 (비로그인 셸/PATH 미등록 환경 대비)
+for d in "\$HOME/.opencode/bin" "\$HOME/.local/bin" /usr/local/bin; do
+    [ -x "\$d/opencode" ] || continue
     PATH="\$d:\$PATH"
     break
 done
-command -v pi >/dev/null 2>&1 || { echo "pi 를 찾을 수 없습니다 — ai_dev_setup 설치 스크립트를 재실행하세요" >&2; exit 1; }
-exec pi "$@"
+# 단독 설치 Node.js (bin/webread 등 브라우저 도구용)
+for d in "\$HOME"/.local/share/adl-node/current/bin "\$HOME"/.local/share/adl-node/node-v*/bin "\$HOME"/.local/share/pi-node/current/bin "\$HOME"/.local/share/pi-node/node-v*/bin; do
+    [ -x "\$d/node" ] || continue
+    PATH="\$d:\$PATH"
+    break
+done
+command -v opencode >/dev/null 2>&1 || { echo "opencode 를 찾을 수 없습니다 — ai_dev_setup 설치 스크립트를 재실행하세요" >&2; exit 1; }
+exec opencode "\$@"
 DEVLOOP_EOF
         chmod +x "$DEVLOOP_BIN"
-        ok "devloop 명령 생성: $DEVLOOP_BIN (어디서든 'devloop' 로 pi 시작)"
+        ok "devloop 명령 생성: $DEVLOOP_BIN (어디서든 'devloop' 로 opencode 시작)"
     else
         warn "devloop 생성 위치를 찾지 못했습니다 (/usr/local/bin 쓰기 불가?)"
     fi
 
-    echo "    ※ API 키/인증(auth)은 개인별 설정입니다. pi 를 실행해 본인 키를 등록하세요."
-    echo "    ※ auth.json 은 이 설치 스크립트가 절대 만지지 않습니다."
+    echo "    ※ 기본 무료 모델로 바로 쓸 수 있습니다. 다른 모델/키는 opencode 안에서 /connect, /models 로 설정하세요."
+    echo "    ※ 인증 정보(auth.json)는 이 설치 스크립트가 절대 만지지 않습니다."
 fi
 
 # ---------------- STEP 5a: UTF-8 로케일 ----------------
@@ -616,8 +658,8 @@ else
     [ -d "$ADL_DIR" ] && ok "auto_dev_loop: $ADL_DIR ($(git -C "$ADL_DIR" branch --show-current 2>/dev/null || echo '?'))" \
                       || warn "auto_dev_loop 없음"
 
-    # 6-3. pi / php
-    command -v pi >/dev/null 2>&1 && ok "pi: $(pi --version 2>/dev/null || echo '설치됨')"
+    # 6-3. opencode / php
+    command -v opencode >/dev/null 2>&1 && ok "opencode: $(opencode --version 2>/dev/null || echo '설치됨')"
     ok "php: $(php -r 'echo PHP_VERSION;' 2>/dev/null || echo '없음')"
 fi
 
@@ -626,7 +668,7 @@ echo
 echo "============================================================"
 echo " 설치 완료!"
 echo "============================================================"
-echo "  pi 코딩에이전트 : $(command -v pi 2>/dev/null || echo '미설치')"
+echo "  OpenCode        : $(command -v opencode 2>/dev/null || echo '미설치')"
 echo "  Node.js         : $(node --version 2>/dev/null || echo '미설치')"
 echo "  PHP             : $(php -r 'echo PHP_VERSION;' 2>/dev/null || echo '미설치')"
 if [ "$BT_READY" = "1" ]; then
@@ -635,11 +677,11 @@ else
     echo "  browser-test    : 미설치 (아키텍처 $ARCH — Chromium 미지원으로 건너뜀)"
 fi
 echo "  auto_dev_loop   : $ADL_DIR"
-echo "  pi 전역 규칙    : $PI_AGENT_DIR/AGENTS.md"
+echo "  OpenCode 규칙   : $OC_CONFIG_DIR/AGENTS.md"
 echo
 echo " 다음 단계:"
-echo "  1) pi 실행: 어디서든 'devloop' 한 줄 (auto_dev_loop 폴더에서 pi 바로 시작)."
-echo "     API 키/인증은 개인별 필수 — pi 안에서 등록하세요."
+echo "  1) OpenCode 실행: 어디서든 'devloop' 한 줄 (auto_dev_loop 폴더에서 opencode 바로 시작)."
+echo "     무료 모델이 기본 제공됩니다. 다른 모델을 쓰려면 opencode 안에서 /models, /connect."
 echo "  2) PHP 서버(8000)와 헤드리스 크롬(9222)은 이미 기동되어 있고, 셸을 열 때마다 자동 복구됩니다."
 echo "     수동 기동/점검: devloop-services   (로그: /tmp/php-server.log, /tmp/chrome-debug.log)"
 if [ "$BT_READY" = "1" ]; then
@@ -650,16 +692,16 @@ echo "     ※ 브라우저(browser-test)는 이 아키텍처($ARCH)에서 미�
 fi
 echo "============================================================"
 
-# ---------------- 설치 직후 pi 자동 시작 ----------------
-# 터미널에서 실행한 경우 auto_dev_loop 폴더로 이동해 pi 를 바로 띄운다. 키 입력은 /dev/tty 로 받는다
-# (curl | bash 로 실행해도 stdin 이 파이프여도 동작). 끄려면 PI_AUTOSTART=0.
-if [ "${PI_AUTOSTART:-1}" = "1" ] && command -v pi >/dev/null 2>&1; then
+# ---------------- 설치 직후 opencode 자동 시작 ----------------
+# 터미널에서 실행한 경우 auto_dev_loop 폴더로 이동해 opencode 를 바로 띄운다. 키 입력은 /dev/tty 로 받는다
+# (curl | bash 로 실행해도 stdin 이 파이프여도 동작). 끄려면 OPENCODE_AUTOSTART=0.
+if [ "${OPENCODE_AUTOSTART:-1}" = "1" ] && command -v opencode >/dev/null 2>&1; then
     if [ -t 1 ] && ( : <>/dev/tty ) 2>/dev/null && [ -d "$ADL_DIR" ]; then
         echo
-        echo " auto_dev_loop 폴더에서 pi 를 시작합니다... (끄려면 PI_AUTOSTART=0 으로 재실행)"
+        echo " auto_dev_loop 폴더에서 opencode 를 시작합니다... (끄려면 OPENCODE_AUTOSTART=0 으로 재실행)"
         sleep 1
-        cd "$ADL_DIR" && exec pi </dev/tty >/dev/tty 2>&1
+        cd "$ADL_DIR" && exec opencode </dev/tty >/dev/tty 2>&1
     fi
 fi
 echo
-echo " pi 시작: 'devloop' 입력 (auto_dev_loop 폴더에서 pi 실행)"
+echo " opencode 시작: 'devloop' 입력 (auto_dev_loop 폴더에서 opencode 실행)"
