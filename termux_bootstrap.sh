@@ -4,7 +4,7 @@
 # ⚠️ Ubuntu 안이 아니라 **Termux 셸**에서 실행한다.
 #
 # 사용법 (Termux):
-#   curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/termux_bootstrap.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/feature/pi/termux_bootstrap.sh | bash
 #
 # 하는 일 (멱등 — 재실행해도 안전):
 #   1. 저장소 갱신(update/upgrade) + proot-distro 설치 + Ubuntu 설치 (질문 없이 자동 진행)
@@ -22,7 +22,7 @@ set -u
 DISTRO="${DISTRO:-ubuntu}"
 BASHRC="$HOME/.bashrc"
 MARKER="# [termux_bootstrap ubuntu autoenter]"
-INSTALL_URL="https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/install.sh"
+INSTALL_URL="https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/feature/pi/install.sh"
 
 log()  { printf '\033[1;36m[bootstrap]\033[0m %s\n' "$*"; }
 fail() { printf '\033[1;31m[bootstrap] 오류:\033[0m %s\n' "$*" >&2; exit 1; }

@@ -4,7 +4,7 @@
 # (Android Termux + Ubuntu proot, aarch64 전용)
 #
 # 사용법:
-#   curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/feature/pi/install.sh | bash
 #   (또는 이 파일을 내려받아 bash install.sh)
 #
 # 설치/구성되는 것:

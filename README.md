@@ -15,7 +15,7 @@ Termux 에 **명령어 한 줄**만 붙여 넣으면 필요한 것(pi 코딩 에
 **2. Termux 에서** 아래 한 줄을 실행:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/termux_bootstrap.sh | bash
+curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/feature/pi/termux_bootstrap.sh | bash
 ```
 
 proot Ubuntu 설치부터 개발환경 구성까지 전부 자동이다. ⏳ **굉장히 오래 걸리니**(Ubuntu 설치만 수십 분) 충전 중 Wi-Fi 에서 끝까지 기다릴 것 (저장공간 2GB 이상, 중단했다면 재실행).
@@ -73,7 +73,7 @@ devloop
 > 이미 Termux 에 Ubuntu(proot)를 쓰고 있는 사람이 **Ubuntu 안에서** 개발환경만 설치/업데이트할 때 쓴다.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/akthfdyd/termux_ai_dev_setup/feature/pi/install.sh | bash
 ```
 
 끝. **재실행 = 업데이트**(멱등) — 이미 설치된 것은 건너뛰고, git 저장소는 `git pull` 로 갱신된다.
