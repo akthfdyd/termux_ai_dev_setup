@@ -5,11 +5,12 @@ Termux 에 **명령어 한 줄**만 붙여 넣으면 필요한 것(pi 코딩 에
 
 ## 설치
 
-**1. Termux 설치** — **[Termux 한글 입력 수정판 (termux-app-ko)](https://github.com/akthfdyd/termux-app-ko/releases)** 의 APK 를 받아 설치한다.
-공식 Termux 가 이미 깔려 있다면 서명이 달라 덮어쓰기가 안 되니 **먼저 삭제**해야 하고, 데이터도 함께 지워진다.
-(디버그 서명 테스트 빌드라 이후 버전은 덮어 설치가 안 될 수 있다.)
+**1. Termux 설치** — 공식 Termux 를 설치한다: [F-Droid](https://f-droid.org/packages/com.termux/) 또는 [GitHub Releases](https://github.com/termux/termux-app/releases). (Play 스토어 버전은 쓰지 말 것)
+대부분의 갤럭시 등 국내 폰은 이것으로 한글 입력이 잘 된다.
 
-<sub>영어 환경이라면 공식 Termux([F-Droid](https://f-droid.org/packages/com.termux/) / [GitHub](https://github.com/termux/termux-app/releases))도 가능. Play 스토어 버전은 쓰지 말 것.</sub>
+> 📱 **외산폰 등에서 Termux 한글 입력이 안 된다면** 한글 입력을 고친 수정판 **[termux-app-ko](https://github.com/akthfdyd/termux-app-ko/releases)** 를 대신 설치한다.
+> 공식 Termux 가 이미 깔려 있다면 서명이 달라 덮어쓰기가 안 되니 **먼저 삭제**해야 하고, 데이터도 함께 지워진다.
+> (디버그 서명 테스트 빌드라 이후 버전은 덮어 설치가 안 될 수 있다.)
 
 **2. Termux 에서** 아래 한 줄을 실행:
 
