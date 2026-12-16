@@ -60,6 +60,32 @@ devloop
 
 > 위까지만 따라 하면 사용하는 데는 충분하다. 아래는 **설치되는 내용의 구성, 수동 설치, 환경변수 옵션, 배포 방법, 문제 해결** 등 내부 동작을 알고 싶거나 직접 손보려는 사람을 위한 참고 자료다.
 
+## 다른 에이전트를 사용하고 싶다면
+
+기본 에이전트는 OpenCode 지만, 아래 한 줄 명령으로 다른 에이전트를 추가로 설치해 쓸 수도 있다. (ubuntu 안에서 실행)
+
+| 에이전트 | 설치 명령 |
+|---|---|
+| **pi** | `curl -fsSL https://pi.dev/install.sh \| sh` |
+| **Claude Code** (유료 Claude 계정 필요) | `curl -fsSL https://claude.ai/install.sh \| bash` |
+
+**실행은 반드시 `~/workspace/auto_dev_loop` 폴더로 이동한 뒤에 한다.** 이 폴더에 개발 규칙과 프로젝트 구조가 들어 있어서, 다른 폴더에서 켜면 그 규칙을 읽지 못한다.
+
+```bash
+cd ~/workspace/auto_dev_loop
+pi          # 또는 claude
+```
+
+매번 `cd` 하기 번거롭다면 `devloop` 처럼 한 줄로 켜는 alias 를 `~/.bashrc` 에 등록해 둔다. (아래 명령을 한 번만 실행 → 이후 새 셸부터 `devpi`, `devclaude` 사용)
+
+```bash
+echo "alias devpi='cd ~/workspace/auto_dev_loop && pi'" >> ~/.bashrc
+echo "alias devclaude='cd ~/workspace/auto_dev_loop && claude'" >> ~/.bashrc
+source ~/.bashrc
+```
+
+> 이 설치 스크립트는 OpenCode 만 설정한다. pi / Claude Code 는 각자의 설치기와 로그인(인증), 권한 승인 설정을 따로 거쳐야 하며, 자동 승인 설정(`opencode.json`)은 적용되지 않는다.
+
 ## 기존 termux ubuntu 사용자들을 위한 ubuntu 내부 전용 설치법
 
 > ⚠️ **위의 부트스트랩 스크립트를 실행한 사람은 이 단락이 필요 없다** — 이미 자동으로 실행되었다. 읽지 말고 넘어갈 것.
